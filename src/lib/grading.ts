@@ -1,0 +1,44 @@
+const ROMAN: Record<string, string> = {
+  'Ⅰ': '1',
+  'Ⅱ': '2',
+  'Ⅲ': '3',
+  'Ⅳ': '4',
+  'Ⅴ': '5',
+  'Ⅵ': '6',
+  'Ⅶ': '7',
+  'Ⅷ': '8',
+  'Ⅸ': '9',
+  'Ⅹ': '10',
+}
+
+/**
+ * 第一层判分：归一化后精确匹配。
+ * 规则：全角转半角、去空格、去标点、下标数字转普通数字、罗马数字转阿拉伯数字、统一小写。
+ * 中文数字保持原样（如「四氧化三铁」不转）。
+ */
+export function normalize(input: string): string {
+  let s = input.trim()
+  // 全角字符转半角
+  s = s.replace(/[\uFF01-\uFF5E]/g, (ch) =>
+    String.fromCharCode(ch.charCodeAt(0) - 0xfee0),
+  )
+  // 全角空格
+  s = s.replace(/\u3000/g, ' ')
+  // 下标数字 ₀-₉ 转普通数字
+  s = s.replace(/[\u2080-\u2089]/g, (ch) =>
+    String.fromCharCode(ch.charCodeAt(0) - 0x2080 + 48),
+  )
+  // 罗马数字
+  s = s.replace(/[ⅠⅡⅢⅣⅤⅥⅦⅧⅨⅩ]/g, (ch) => ROMAN[ch] ?? ch)
+  // 去空格
+  s = s.replace(/\s+/g, '')
+  // 去常见标点
+  s = s.replace(/[。，、；：！？.,;:!?"'“”‘’（）()【】[\]《》<>]/g, '')
+  return s.toLowerCase()
+}
+
+export function isCorrect(input: string, accepted: string[]): boolean {
+  const value = normalize(input)
+  if (!value) return false
+  return accepted.some((item) => normalize(item) === value)
+}
