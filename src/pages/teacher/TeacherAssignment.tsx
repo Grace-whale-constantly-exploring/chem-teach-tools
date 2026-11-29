@@ -190,7 +190,6 @@ export default function TeacherAssignment() {
   }
 
   async function handleDelete() {
-    if (!window.confirm('删除这个任务及其下的题目？')) return
     try {
       await store.deleteAssignment(id)
       navigate(`/teacher/${code}/tasks`)
