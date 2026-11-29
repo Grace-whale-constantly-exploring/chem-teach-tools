@@ -2,28 +2,17 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { isCorrect } from '../../lib/grading'
 import { store } from '../../lib/store'
-import type { Question, TaskConfig } from '../../types'
-
-const DEFAULT_TASK: TaskConfig = {
-  levelCount: 3,
-  questionsPerLevel: 3,
-  timeLimit: 180,
-}
-
-function shuffle<T>(items: T[]): T[] {
-  return [...items].sort(() => Math.random() - 0.5)
-}
+import type { Assignment, Question } from '../../types'
 
 export default function Quiz() {
-  const { code = '', level = '1' } = useParams()
+  const { code = '', assignmentId = '' } = useParams()
   const navigate = useNavigate()
   const name = localStorage.getItem('chem-student-name') ?? ''
-  const levelNumber = Number(level)
 
-  const [task, setTask] = useState<TaskConfig>(DEFAULT_TASK)
+  const [assignment, setAssignment] = useState<Assignment | undefined>(undefined)
   const [questions, setQuestions] = useState<Question[]>([])
   const [inputs, setInputs] = useState<Record<string, string>>({})
-  const [remaining, setRemaining] = useState(DEFAULT_TASK.timeLimit)
+  const [remaining, setRemaining] = useState(0)
   const [loading, setLoading] = useState(true)
   const [submitting, setSubmitting] = useState(false)
   const submittedRef = useRef(false)
@@ -31,29 +20,26 @@ export default function Quiz() {
   useEffect(() => {
     let active = true
     async function loadData() {
-      const [taskData, pool] = await Promise.all([
-        store.getTask(code),
-        store.listQuestions(code),
+      const [assignmentData, questionData] = await Promise.all([
+        store.getAssignment(assignmentId),
+        store.listQuestions(assignmentId),
       ])
       if (!active) return
-      const finalTask = taskData ?? DEFAULT_TASK
-      setTask(finalTask)
-      setQuestions(
-        shuffle(pool).slice(0, finalTask.questionsPerLevel),
-      )
-      setRemaining(finalTask.timeLimit)
+      setAssignment(assignmentData)
+      setQuestions(questionData)
+      setRemaining((assignmentData?.timeLimitMinutes ?? 3) * 60)
       setLoading(false)
     }
-    if (code) void loadData()
+    if (assignmentId) void loadData()
     return () => {
       active = false
     }
-  }, [code])
+  }, [assignmentId])
 
-  const timePercent = useMemo(
-    () => Math.max(0, Math.round((remaining / task.timeLimit) * 100)),
-    [remaining, task.timeLimit],
-  )
+  const timePercent = useMemo(() => {
+    const total = (assignment?.timeLimitMinutes ?? 3) * 60
+    return Math.max(0, Math.round((remaining / total) * 100))
+  }, [remaining, assignment])
 
   async function submit(force = false) {
     if (submitting || submittedRef.current) return
@@ -69,25 +55,24 @@ export default function Quiz() {
     }))
     const passed = answers.every((answer) => answer.correct)
 
-    const progress = (await store.getProgress(code, name)) ?? {
+    const progress = (await store.getProgress(assignmentId, name)) ?? {
       classCode: code,
+      assignmentId,
       name,
       currentLevel: 1,
       completedLevels: [],
       lastActiveAt: Date.now(),
     }
     if (passed) {
-      progress.completedLevels = Array.from(
-        new Set([...progress.completedLevels, levelNumber]),
-      ).sort((a, b) => a - b)
-      progress.currentLevel = Math.max(progress.currentLevel, levelNumber + 1)
+      progress.completedLevels = [1]
+      progress.currentLevel = 1
     }
     progress.lastActiveAt = Date.now()
     await store.saveProgress(progress)
 
     sessionStorage.setItem(
       'chem-quiz-result',
-      JSON.stringify({ code, level: levelNumber, answers, passed, questions }),
+      JSON.stringify({ code, assignmentId, level: 1, answers, passed, questions }),
     )
     navigate(`/student/${code}/result`)
   }
@@ -119,31 +104,36 @@ export default function Quiz() {
     )
   }
 
-  if (!questions.length) {
+  if (!assignment || !questions.length) {
     return (
       <div className="min-h-screen flex items-center justify-center p-6 text-center">
         <div>
-          <p className="text-slate-600">题库还没有题目，请老师先录入</p>
+          <p className="text-slate-600">这个任务还没有题目</p>
           <button
             onClick={() => navigate(`/student/${code}/map`)}
             className="mt-4 rounded-lg bg-teal-600 px-4 py-2 text-white"
           >
-            返回地图
+            返回任务
           </button>
         </div>
       </div>
     )
   }
 
+  const minutes = Math.floor(remaining / 60)
+  const seconds = remaining % 60
+
   return (
     <div className="min-h-screen p-5">
       <header className="max-w-md mx-auto flex items-center justify-between">
         <div>
-          <p className="text-sm text-slate-500">第 {levelNumber} 关</p>
+          <p className="text-sm text-slate-500">{assignment.title}</p>
           <h1 className="text-xl font-bold text-slate-800">{name}</h1>
         </div>
         <div className="text-right">
-          <p className="text-2xl font-bold text-teal-700">{remaining}s</p>
+          <p className="text-2xl font-bold text-teal-700">
+            {minutes}:{String(seconds).padStart(2, '0')}
+          </p>
           <p className="text-xs text-slate-400">剩余时间</p>
         </div>
       </header>
@@ -161,7 +151,7 @@ export default function Quiz() {
         {questions.map((question, index) => (
           <div key={question.id} className="rounded-2xl bg-white p-4 shadow">
             <p className="text-xs text-slate-400">
-              第 {index + 1} 题 · {question.knowledgePoint} · 难度{question.difficulty}
+              第 {index + 1} 题 · 难度{question.difficulty}
             </p>
             <p className="mt-2 text-slate-800">{question.content}</p>
 

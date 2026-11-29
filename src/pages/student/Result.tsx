@@ -3,6 +3,7 @@ import type { Question, QuizAnswer } from '../../types'
 
 interface ResultData {
   code: string
+  assignmentId: string
   level: number
   answers: QuizAnswer[]
   passed: boolean
@@ -33,8 +34,6 @@ export default function Result() {
   const data = JSON.parse(raw) as ResultData
   const questionById = new Map(data.questions.map((item) => [item.id, item]))
   const wrongCount = data.answers.filter((item) => !item.correct).length
-  const task = { levelCount: 3, questionsPerLevel: 3, timeLimit: 180 }
-  const isLastLevel = data.level >= task.levelCount
 
   return (
     <div className="min-h-screen p-5">
@@ -44,8 +43,7 @@ export default function Result() {
           {data.passed ? '过关！' : '差一点，再来一次'}
         </h1>
         <p className="mt-1 text-slate-500">
-          第 {data.level} 关 · 答对 {data.answers.length - wrongCount}/
-          {data.answers.length}
+          答对 {data.answers.length - wrongCount}/{data.answers.length}
         </p>
       </div>
 
@@ -82,36 +80,25 @@ export default function Result() {
 
       <div className="max-w-md mx-auto mt-6 flex flex-col gap-3 pb-8">
         {data.passed ? (
-          isLastLevel ? (
-            <button
-              onClick={() => navigate(`/student/${data.code}/map`)}
-              className="rounded-xl bg-teal-600 py-3 text-white font-medium"
-            >
-              全部通关，返回地图
-            </button>
-          ) : (
-            <button
-              onClick={() =>
-                navigate(`/student/${data.code}/quiz/${data.level + 1}`)
-              }
-              className="rounded-xl bg-teal-600 py-3 text-white font-medium"
-            >
-              进入第 {data.level + 1} 关
-            </button>
-          )
-        ) : (
           <button
-            onClick={() => navigate(`/student/${data.code}/quiz/${data.level}`)}
+            onClick={() => navigate(`/student/${data.code}/map`)}
             className="rounded-xl bg-teal-600 py-3 text-white font-medium"
           >
-            重刷第 {data.level} 关
+            已完成，返回任务列表
+          </button>
+        ) : (
+          <button
+            onClick={() => navigate(`/student/${data.code}/quiz/${data.assignmentId}`)}
+            className="rounded-xl bg-teal-600 py-3 text-white font-medium"
+          >
+            重做这个任务
           </button>
         )}
         <button
           onClick={() => navigate(`/student/${data.code}/map`)}
           className="rounded-xl border border-slate-300 py-3 text-slate-600"
         >
-          返回闯关地图
+          返回任务列表
         </button>
         <p className="text-center text-xs text-slate-400">{name}</p>
       </div>

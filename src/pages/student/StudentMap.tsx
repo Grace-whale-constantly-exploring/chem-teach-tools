@@ -1,35 +1,39 @@
 import { useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { store } from '../../lib/store'
-import type { ClassRoom, StudentProgress, TaskConfig } from '../../types'
+import type { Assignment, AssignmentType, StudentProgress } from '../../types'
 
-const DEFAULT_TASK: TaskConfig = {
-  levelCount: 3,
-  questionsPerLevel: 3,
-  timeLimit: 180,
+const TYPE_LABEL: Record<AssignmentType, string> = {
+  practice: '小练',
+  paper: '套卷',
+  challenge: '闯关',
 }
 
 export default function StudentMap() {
   const { code = '' } = useParams()
   const navigate = useNavigate()
   const name = localStorage.getItem('chem-student-name') ?? ''
-  const [room, setRoom] = useState<ClassRoom | undefined>(undefined)
-  const [task, setTask] = useState<TaskConfig>(DEFAULT_TASK)
-  const [progress, setProgress] = useState<StudentProgress | undefined>(undefined)
+  const [assignments, setAssignments] = useState<Assignment[]>([])
+  const [progressMap, setProgressMap] = useState<Record<string, StudentProgress>>({})
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
     let active = true
     async function loadData() {
-      const [roomData, taskData, progressData] = await Promise.all([
-        store.getClass(code),
-        store.getTask(code),
-        name ? store.getProgress(code, name) : Promise.resolve(undefined),
-      ])
+      const list = await store.listAssignments(code)
+      const entries = await Promise.all(
+        list.map(async (item) => {
+          const progress = name ? await store.getProgress(item.id, name) : undefined
+          return [item.id, progress] as const
+        }),
+      )
       if (!active) return
-      setRoom(roomData)
-      setTask(taskData ?? DEFAULT_TASK)
-      setProgress(progressData)
+      setAssignments(list)
+      const map: Record<string, StudentProgress> = {}
+      for (const [id, progress] of entries) {
+        if (progress) map[id] = progress
+      }
+      setProgressMap(map)
       setLoading(false)
     }
     if (code) void loadData()
@@ -46,11 +50,11 @@ export default function StudentMap() {
     )
   }
 
-  if (!room || !name) {
+  if (!name) {
     return (
       <div className="min-h-screen flex items-center justify-center p-6 text-center">
         <div>
-          <p className="text-slate-600">缺少班级码或姓名</p>
+          <p className="text-slate-600">缺少姓名，请从入口重新进入</p>
           <button
             onClick={() => navigate('/student')}
             className="mt-4 rounded-lg bg-teal-600 px-4 py-2 text-white"
@@ -62,57 +66,47 @@ export default function StudentMap() {
     )
   }
 
-  const completed = progress?.completedLevels ?? []
-  const currentLevel = progress?.currentLevel ?? 1
-
   return (
     <div className="min-h-screen p-5">
       <header className="max-w-md mx-auto">
-        <p className="text-sm text-slate-500">{room.name}</p>
-        <h1 className="text-2xl font-bold text-slate-800">{name} 的闯关地图</h1>
-        <p className="mt-1 text-sm text-slate-500">
-          每关 {task.questionsPerLevel} 题 · 限时 {task.timeLimit} 秒 · 全对解锁下一关
-        </p>
+        <h1 className="text-2xl font-bold text-slate-800">{name} 的任务</h1>
+        <p className="mt-1 text-sm text-slate-500">选一个任务开始答题</p>
       </header>
 
       <div className="max-w-md mx-auto mt-5 flex flex-col gap-3">
-        {Array.from({ length: task.levelCount }, (_, index) => {
-          const level = index + 1
-          const done = completed.includes(level)
-          const unlocked = level <= currentLevel
-          return (
-            <div
-              key={level}
-              className={`rounded-2xl border p-4 ${
-                done
-                  ? 'border-teal-200 bg-teal-50'
-                  : unlocked
-                    ? 'border-white bg-white shadow'
-                    : 'border-slate-200 bg-slate-100 opacity-70'
-              }`}
-            >
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="font-semibold text-slate-800">第 {level} 关</p>
-                  <p className="text-sm text-slate-500">
-                    {done ? '✅ 已过关' : unlocked ? '⏳ 可挑战' : '🔒 未解锁'}
-                  </p>
+        {assignments.length === 0 ? (
+          <p className="text-center text-sm text-slate-400">老师还没布置任务</p>
+        ) : (
+          assignments.map((item) => {
+            const progress = progressMap[item.id]
+            const done = progress?.completedLevels?.includes(1) ?? false
+            const deadlineText = item.deadline
+              ? `截止 ${new Date(item.deadline).toLocaleDateString()}`
+              : '不限截止'
+            return (
+              <div key={item.id} className="rounded-2xl bg-white p-4 shadow">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <p className="font-semibold text-slate-800">{item.title}</p>
+                    <p className="text-sm text-slate-500">
+                      {TYPE_LABEL[item.type]} · 限时 {item.timeLimitMinutes} 分钟 · {deadlineText}
+                    </p>
+                  </div>
+                  {done ? (
+                    <span className="text-sm text-teal-600">✅ 已完成</span>
+                  ) : (
+                    <button
+                      onClick={() => navigate(`/student/${code}/quiz/${item.id}`)}
+                      className="rounded-lg bg-teal-600 px-4 py-2 text-white text-sm font-medium"
+                    >
+                      开始
+                    </button>
+                  )}
                 </div>
-                {unlocked && !done && (
-                  <button
-                    onClick={() => navigate(`/student/${code}/quiz/${level}`)}
-                    className="rounded-lg bg-teal-600 px-4 py-2 text-white text-sm font-medium"
-                  >
-                    开始
-                  </button>
-                )}
-                {done && (
-                  <span className="text-sm text-teal-600">已完成</span>
-                )}
               </div>
-            </div>
-          )
-        })}
+            )
+          })
+        )}
       </div>
 
       <div className="max-w-md mx-auto mt-6">

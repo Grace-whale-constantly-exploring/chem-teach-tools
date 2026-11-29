@@ -2,9 +2,22 @@ export type QuestionType = 'fill' | 'judge'
 
 export type Difficulty = 1 | 2 | 3
 
+export type AssignmentType = 'practice' | 'paper' | 'challenge'
+
+export interface Assignment {
+  id: string
+  classCode: string
+  title: string
+  type: AssignmentType
+  timeLimitMinutes: number
+  deadline: number | null
+  createdAt: number
+}
+
 export interface Question {
   id: string
   classCode: string
+  assignmentId: string
   knowledgePoint: string
   difficulty: Difficulty
   type: QuestionType
@@ -20,14 +33,9 @@ export interface ClassRoom {
   createdAt: number
 }
 
-export interface TaskConfig {
-  levelCount: number
-  questionsPerLevel: number
-  timeLimit: number
-}
-
 export interface StudentProgress {
   classCode: string
+  assignmentId: string
   name: string
   currentLevel: number
   completedLevels: number[]

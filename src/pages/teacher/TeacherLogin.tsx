@@ -21,7 +21,7 @@ export default function TeacherLogin() {
         return
       }
       localStorage.setItem('chem-teacher-code', room.code)
-      navigate(`/teacher/${room.code}/questions`)
+      navigate(`/teacher/${room.code}/tasks`)
     } catch (err) {
       setError(err instanceof Error ? err.message : '登录失败')
     } finally {
@@ -39,7 +39,7 @@ export default function TeacherLogin() {
     try {
       const room = await store.createClass(className.trim(), password)
       localStorage.setItem('chem-teacher-code', room.code)
-      navigate(`/teacher/${room.code}/questions`)
+      navigate(`/teacher/${room.code}/tasks`)
     } catch (err) {
       setError(err instanceof Error ? err.message : '创建班级失败')
     } finally {

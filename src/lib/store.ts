@@ -1,22 +1,23 @@
 import { hasSupabase, supabase } from './supabase'
 import type {
+  Assignment,
+  AssignmentType,
   ClassRoom,
   Question,
   StudentProgress,
-  TaskConfig,
 } from '../types'
 
-const STORAGE_KEY = 'chem-quest-db-v1'
+const STORAGE_KEY = 'chem-quest-db-v2'
 
 interface LocalDB {
   classes: ClassRoom[]
+  assignments: Assignment[]
   questions: Question[]
-  tasks: Record<string, TaskConfig>
   progress: StudentProgress[]
 }
 
 function emptyDB(): LocalDB {
-  return { classes: [], questions: [], tasks: {}, progress: [] }
+  return { classes: [], assignments: [], questions: [], progress: [] }
 }
 
 function load(): LocalDB {
@@ -26,8 +27,8 @@ function load(): LocalDB {
     const parsed = JSON.parse(raw) as Partial<LocalDB>
     return {
       classes: parsed.classes ?? [],
+      assignments: parsed.assignments ?? [],
       questions: parsed.questions ?? [],
-      tasks: parsed.tasks ?? {},
       progress: parsed.progress ?? [],
     }
   } catch {
@@ -47,9 +48,20 @@ function randomCode(): string {
   return String(Math.floor(100000 + Math.random() * 900000))
 }
 
+interface AssignmentRow {
+  id: string
+  class_code: string
+  title: string
+  type: AssignmentType
+  time_limit_minutes: number
+  deadline: string | null
+  created_at: string
+}
+
 interface QuestionRow {
   id: string
   class_code: string
+  assignment_id: string
   knowledge_point: string
   difficulty: number
   type: string
@@ -60,16 +72,30 @@ interface QuestionRow {
 
 interface ProgressRow {
   class_code: string
+  assignment_id: string
   name: string
   current_level: number
   completed_levels: number[]
   last_active_at: string
 }
 
+function toAssignment(row: AssignmentRow): Assignment {
+  return {
+    id: row.id,
+    classCode: row.class_code,
+    title: row.title,
+    type: (row.type === 'paper' || row.type === 'challenge' ? row.type : 'practice') as AssignmentType,
+    timeLimitMinutes: row.time_limit_minutes,
+    deadline: row.deadline ? new Date(row.deadline).getTime() : null,
+    createdAt: new Date(row.created_at).getTime(),
+  }
+}
+
 function toQuestion(row: QuestionRow): Question {
   return {
     id: row.id,
     classCode: row.class_code,
+    assignmentId: row.assignment_id,
     knowledgePoint: row.knowledge_point,
     difficulty: (row.difficulty === 2 ? 2 : row.difficulty === 3 ? 3 : 1),
     type: row.type === 'judge' ? 'judge' : 'fill',
@@ -82,6 +108,7 @@ function toQuestion(row: QuestionRow): Question {
 function toProgress(row: ProgressRow): StudentProgress {
   return {
     classCode: row.class_code,
+    assignmentId: row.assignment_id,
     name: row.name,
     currentLevel: row.current_level,
     completedLevels: row.completed_levels ?? [],
@@ -89,26 +116,20 @@ function toProgress(row: ProgressRow): StudentProgress {
   }
 }
 
-async function localCreateClass(name: string, password: string): Promise<ClassRoom> {
-  const db = load()
-  let code = randomCode()
-  while (db.classes.some((item) => item.code === code)) code = randomCode()
-  const room: ClassRoom = { code, name, password, createdAt: Date.now() }
-  db.classes.push(room)
-  save(db)
-  return room
-}
-
 export const store = {
   async createClass(name: string, password: string): Promise<ClassRoom> {
-    if (!hasSupabase || !supabase) return localCreateClass(name, password)
+    if (!hasSupabase || !supabase) {
+      const db = load()
+      let code = randomCode()
+      while (db.classes.some((item) => item.code === code)) code = randomCode()
+      const room: ClassRoom = { code, name, password, createdAt: Date.now() }
+      db.classes.push(room)
+      save(db)
+      return room
+    }
     let code = randomCode()
     for (let attempt = 0; attempt < 10; attempt += 1) {
-      const { data } = await supabase
-        .from('classes')
-        .select('code')
-        .eq('code', code)
-        .maybeSingle()
+      const { data } = await supabase.from('classes').select('code').eq('code', code).maybeSingle()
       if (!data) break
       code = randomCode()
     }
@@ -144,6 +165,75 @@ export const store = {
     }
   },
 
+  async createAssignment(input: {
+    classCode: string
+    title: string
+    type: AssignmentType
+    timeLimitMinutes: number
+    deadline: number | null
+  }): Promise<Assignment> {
+    if (!hasSupabase || !supabase) {
+      const db = load()
+      const assignment: Assignment = {
+        id: uid(),
+        classCode: input.classCode,
+        title: input.title,
+        type: input.type,
+        timeLimitMinutes: input.timeLimitMinutes,
+        deadline: input.deadline,
+        createdAt: Date.now(),
+      }
+      db.assignments.push(assignment)
+      save(db)
+      return assignment
+    }
+    const { data, error } = await supabase
+      .from('assignments')
+      .insert({
+        class_code: input.classCode,
+        title: input.title,
+        type: input.type,
+        time_limit_minutes: input.timeLimitMinutes,
+        deadline: input.deadline ? new Date(input.deadline).toISOString() : null,
+      })
+      .select()
+      .single()
+    if (error || !data) throw new Error(error?.message ?? '创建任务失败')
+    return toAssignment(data as AssignmentRow)
+  },
+
+  async listAssignments(classCode: string): Promise<Assignment[]> {
+    if (!hasSupabase || !supabase) {
+      return load().assignments.filter((item) => item.classCode === classCode)
+    }
+    const { data } = await supabase
+      .from('assignments')
+      .select()
+      .eq('class_code', classCode)
+      .order('created_at', { ascending: false })
+    return (data ?? []).map((row) => toAssignment(row as AssignmentRow))
+  },
+
+  async getAssignment(id: string): Promise<Assignment | undefined> {
+    if (!hasSupabase || !supabase) {
+      return load().assignments.find((item) => item.id === id)
+    }
+    const { data } = await supabase.from('assignments').select().eq('id', id).maybeSingle()
+    return data ? toAssignment(data as AssignmentRow) : undefined
+  },
+
+  async deleteAssignment(id: string): Promise<void> {
+    if (!hasSupabase || !supabase) {
+      const db = load()
+      db.assignments = db.assignments.filter((item) => item.id !== id)
+      db.questions = db.questions.filter((item) => item.assignmentId !== id)
+      db.progress = db.progress.filter((item) => item.assignmentId !== id)
+      save(db)
+      return
+    }
+    await supabase.from('assignments').delete().eq('id', id)
+  },
+
   async addQuestion(input: Omit<Question, 'id'>): Promise<Question> {
     if (!hasSupabase || !supabase) {
       const db = load()
@@ -156,6 +246,7 @@ export const store = {
       .from('questions')
       .insert({
         class_code: input.classCode,
+        assignment_id: input.assignmentId,
         knowledge_point: input.knowledgePoint,
         difficulty: input.difficulty,
         type: input.type,
@@ -169,14 +260,14 @@ export const store = {
     return toQuestion(data as QuestionRow)
   },
 
-  async listQuestions(classCode: string): Promise<Question[]> {
+  async listQuestions(assignmentId: string): Promise<Question[]> {
     if (!hasSupabase || !supabase) {
-      return load().questions.filter((item) => item.classCode === classCode)
+      return load().questions.filter((item) => item.assignmentId === assignmentId)
     }
     const { data } = await supabase
       .from('questions')
       .select()
-      .eq('class_code', classCode)
+      .eq('assignment_id', assignmentId)
       .order('created_at', { ascending: true })
     return (data ?? []).map((row) => toQuestion(row as QuestionRow))
   },
@@ -191,51 +282,16 @@ export const store = {
     await supabase.from('questions').delete().eq('id', id)
   },
 
-  async setTask(classCode: string, task: TaskConfig): Promise<void> {
-    if (!hasSupabase || !supabase) {
-      const db = load()
-      db.tasks[classCode] = task
-      save(db)
-      return
-    }
-    await supabase.from('tasks').upsert({
-      class_code: classCode,
-      level_count: task.levelCount,
-      questions_per_level: task.questionsPerLevel,
-      time_limit: task.timeLimit,
-    })
-  },
-
-  async getTask(classCode: string): Promise<TaskConfig | undefined> {
-    if (!hasSupabase || !supabase) {
-      return load().tasks[classCode]
-    }
-    const { data } = await supabase
-      .from('tasks')
-      .select()
-      .eq('class_code', classCode)
-      .maybeSingle()
-    if (!data) return undefined
-    return {
-      levelCount: data.level_count,
-      questionsPerLevel: data.questions_per_level,
-      timeLimit: data.time_limit,
-    }
-  },
-
-  async getProgress(
-    classCode: string,
-    name: string,
-  ): Promise<StudentProgress | undefined> {
+  async getProgress(assignmentId: string, name: string): Promise<StudentProgress | undefined> {
     if (!hasSupabase || !supabase) {
       return load().progress.find(
-        (item) => item.classCode === classCode && item.name === name,
+        (item) => item.assignmentId === assignmentId && item.name === name,
       )
     }
     const { data } = await supabase
       .from('progress')
       .select()
-      .eq('class_code', classCode)
+      .eq('assignment_id', assignmentId)
       .eq('name', name)
       .maybeSingle()
     return data ? toProgress(data as ProgressRow) : undefined
@@ -246,7 +302,7 @@ export const store = {
       const db = load()
       const index = db.progress.findIndex(
         (item) =>
-          item.classCode === progress.classCode && item.name === progress.name,
+          item.assignmentId === progress.assignmentId && item.name === progress.name,
       )
       if (index >= 0) db.progress[index] = progress
       else db.progress.push(progress)
@@ -256,23 +312,24 @@ export const store = {
     await supabase.from('progress').upsert(
       {
         class_code: progress.classCode,
+        assignment_id: progress.assignmentId,
         name: progress.name,
         current_level: progress.currentLevel,
         completed_levels: progress.completedLevels,
         last_active_at: new Date(progress.lastActiveAt).toISOString(),
       },
-      { onConflict: 'class_code,name' },
+      { onConflict: 'assignment_id,name' },
     )
   },
 
-  async listProgress(classCode: string): Promise<StudentProgress[]> {
+  async listProgress(assignmentId: string): Promise<StudentProgress[]> {
     if (!hasSupabase || !supabase) {
-      return load().progress.filter((item) => item.classCode === classCode)
+      return load().progress.filter((item) => item.assignmentId === assignmentId)
     }
     const { data } = await supabase
       .from('progress')
       .select()
-      .eq('class_code', classCode)
+      .eq('assignment_id', assignmentId)
     return (data ?? []).map((row) => toProgress(row as ProgressRow))
   },
 }
