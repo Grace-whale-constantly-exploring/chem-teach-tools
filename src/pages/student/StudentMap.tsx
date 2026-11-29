@@ -27,7 +27,9 @@ export default function StudentMap() {
   useEffect(() => {
     let active = true
     async function loadData() {
-      const list = await store.listAssignments(code)
+      const list = (await store.listAssignments(code)).filter(
+        (item) => item.status === 'published',
+      )
       const progressEntries = await Promise.all(
         list.map(async (item) => {
           const progress = name ? await store.getProgress(item.id, name) : undefined

@@ -2,6 +2,7 @@ import { hasSupabase, supabase } from './supabase'
 import type {
   AnswerRecord,
   Assignment,
+  AssignmentStatus,
   AssignmentType,
   ClassRoom,
   Question,
@@ -59,6 +60,7 @@ interface AssignmentRow {
   class_code: string
   title: string
   type: AssignmentType
+  status: string
   time_limit_minutes: number
   deadline: string | null
   created_at: string
@@ -91,6 +93,7 @@ function toAssignment(row: AssignmentRow): Assignment {
     classCode: row.class_code,
     title: row.title,
     type: (row.type === 'paper' || row.type === 'challenge' ? row.type : 'practice') as AssignmentType,
+    status: (row.status === 'published' ? 'published' : 'draft') as AssignmentStatus,
     timeLimitMinutes: row.time_limit_minutes,
     deadline: row.deadline ? new Date(row.deadline).getTime() : null,
     createdAt: new Date(row.created_at).getTime(),
@@ -185,6 +188,7 @@ export const store = {
         classCode: input.classCode,
         title: input.title,
         type: input.type,
+        status: 'draft',
         timeLimitMinutes: input.timeLimitMinutes,
         deadline: input.deadline,
         createdAt: Date.now(),
@@ -199,6 +203,7 @@ export const store = {
         class_code: input.classCode,
         title: input.title,
         type: input.type,
+        status: 'draft',
         time_limit_minutes: input.timeLimitMinutes,
         deadline: input.deadline ? new Date(input.deadline).toISOString() : null,
       })
@@ -228,8 +233,19 @@ export const store = {
     return data ? toAssignment(data as AssignmentRow) : undefined
   },
 
-  async deleteAssignment(id: string): Promise<void> {
+  async setAssignmentStatus(id: string, status: AssignmentStatus): Promise<void> {
     if (!hasSupabase || !supabase) {
+      const db = load()
+      const item = db.assignments.find((assignment) => assignment.id === id)
+      if (item) item.status = status
+      save(db)
+      return
+    }
+    const { error } = await supabase.from('assignments').update({ status }).eq('id', id)
+    if (error) throw new Error(error.message)
+  },
+
+  async deleteAssignment(id: string): Promise<void> {    if (!hasSupabase || !supabase) {
       const db = load()
       db.assignments = db.assignments.filter((item) => item.id !== id)
       db.questions = db.questions.filter((item) => item.assignmentId !== id)

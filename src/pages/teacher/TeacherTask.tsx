@@ -145,7 +145,16 @@ export default function TeacherTask() {
             >
               <div className="flex items-center justify-between">
                 <div>
-                  <p className="font-medium text-slate-800">{item.title}</p>
+                  <p className="font-medium text-slate-800">
+                    {item.title}
+                    <span
+                      className={`ml-2 text-xs ${
+                        item.status === 'draft' ? 'text-amber-600' : 'text-teal-600'
+                      }`}
+                    >
+                      {item.status === 'draft' ? '草稿' : '已发布'}
+                    </span>
+                  </p>
                   <p className="text-sm text-slate-500">
                     {TYPE_LABEL[item.type]} · 限时 {item.timeLimitMinutes} 分钟
                     {item.deadline

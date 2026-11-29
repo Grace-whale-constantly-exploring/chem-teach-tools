@@ -4,11 +4,14 @@ export type Difficulty = 1 | 2 | 3
 
 export type AssignmentType = 'practice' | 'paper' | 'challenge'
 
+export type AssignmentStatus = 'draft' | 'published'
+
 export interface Assignment {
   id: string
   classCode: string
   title: string
   type: AssignmentType
+  status: AssignmentStatus
   timeLimitMinutes: number
   deadline: number | null
   createdAt: number

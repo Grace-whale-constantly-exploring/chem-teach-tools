@@ -179,6 +179,16 @@ export default function TeacherAssignment() {
     await load()
   }
 
+  async function handlePublish() {
+    await store.setAssignmentStatus(id, 'published')
+    await load()
+  }
+
+  async function handleRetract() {
+    await store.setAssignmentStatus(id, 'draft')
+    await load()
+  }
+
   async function handleDelete() {
     if (!window.confirm('删除这个任务及其下的题目？')) return
     await store.deleteAssignment(id)
@@ -204,6 +214,9 @@ export default function TeacherAssignment() {
               : ''}
           </p>
           <h1 className="text-xl font-bold text-slate-800">{assignment.title}</h1>
+          <p className={`text-sm ${assignment.status === 'draft' ? 'text-amber-600' : 'text-teal-600'}`}>
+            {assignment.status === 'draft' ? '草稿（学生看不到）' : '已发布（学生可见）'}
+          </p>
         </div>
         <div className="flex gap-2 text-sm">
           <Link
@@ -212,6 +225,21 @@ export default function TeacherAssignment() {
           >
             返回
           </Link>
+          {assignment.status === 'draft' ? (
+            <button
+              onClick={() => void handlePublish()}
+              className="rounded-lg bg-teal-600 px-3 py-2 text-white"
+            >
+              发布
+            </button>
+          ) : (
+            <button
+              onClick={() => void handleRetract()}
+              className="rounded-lg border border-amber-400 px-3 py-2 text-amber-600"
+            >
+              撤回发布
+            </button>
+          )}
           <button onClick={() => void handleDelete()} className="rounded-lg border border-red-300 px-3 py-2 text-red-600">
             删除
           </button>
