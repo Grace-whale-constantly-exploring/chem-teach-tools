@@ -7,6 +7,7 @@ import Result from './pages/student/Result'
 import TeacherLogin from './pages/teacher/TeacherLogin'
 import TeacherTask from './pages/teacher/TeacherTask'
 import TeacherAssignment from './pages/teacher/TeacherAssignment'
+import TeacherStudents from './pages/teacher/TeacherStudents'
 
 export default function App() {
   return (
@@ -18,6 +19,7 @@ export default function App() {
       <Route path="/student/:code/result" element={<Result />} />
       <Route path="/teacher" element={<TeacherLogin />} />
       <Route path="/teacher/:code/tasks" element={<TeacherTask />} />
+      <Route path="/teacher/:code/students" element={<TeacherStudents />} />
       <Route path="/teacher/:code/assignment/:id" element={<TeacherAssignment />} />
     </Routes>
   )

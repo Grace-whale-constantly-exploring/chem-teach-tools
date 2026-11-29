@@ -64,10 +64,10 @@ export default function TeacherTask() {
           <p className="text-sm text-slate-500">先建任务，再进任务里导入题目</p>
         </div>
         <Link
-          to="/teacher"
+          to={`/teacher/${code}/students`}
           className="rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-600"
         >
-          返回
+          学生名单
         </Link>
       </header>
 

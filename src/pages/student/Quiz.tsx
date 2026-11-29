@@ -69,6 +69,17 @@ export default function Quiz() {
     }
     progress.lastActiveAt = Date.now()
     await store.saveProgress(progress)
+    await store.recordAnswers(
+      answers.map((answer) => ({
+        classCode: code,
+        assignmentId,
+        studentName: name,
+        questionId: answer.questionId,
+        input: answer.input,
+        correct: answer.correct,
+        createdAt: Date.now(),
+      })),
+    )
 
     sessionStorage.setItem(
       'chem-quiz-result',

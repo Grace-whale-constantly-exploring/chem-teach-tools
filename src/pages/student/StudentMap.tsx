@@ -1,7 +1,13 @@
 import { useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { store } from '../../lib/store'
-import type { Assignment, AssignmentType, StudentProgress } from '../../types'
+import type {
+  AnswerRecord,
+  Assignment,
+  AssignmentType,
+  Question,
+  StudentProgress,
+} from '../../types'
 
 const TYPE_LABEL: Record<AssignmentType, string> = {
   practice: '小练',
@@ -15,25 +21,54 @@ export default function StudentMap() {
   const name = localStorage.getItem('chem-student-name') ?? ''
   const [assignments, setAssignments] = useState<Assignment[]>([])
   const [progressMap, setProgressMap] = useState<Record<string, StudentProgress>>({})
+  const [wrongStats, setWrongStats] = useState<{ point: string; total: number; wrong: number }[]>([])
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
     let active = true
     async function loadData() {
       const list = await store.listAssignments(code)
-      const entries = await Promise.all(
+      const progressEntries = await Promise.all(
         list.map(async (item) => {
           const progress = name ? await store.getProgress(item.id, name) : undefined
           return [item.id, progress] as const
         }),
       )
+      const questionMap = new Map<string, Question>()
+      for (const assignment of list) {
+        const questions = await store.listQuestions(assignment.id)
+        for (const question of questions) questionMap.set(question.id, question)
+      }
+      const studentAnswers: AnswerRecord[] = name
+        ? await store.listStudentAnswers(code, name)
+        : []
+      const latest = new Map<string, AnswerRecord>()
+      for (const answer of studentAnswers) {
+        const key = answer.questionId
+        const prev = latest.get(key)
+        if (!prev || answer.createdAt > prev.createdAt) latest.set(key, answer)
+      }
+      const stats = new Map<string, { total: number; wrong: number }>()
+      for (const answer of latest.values()) {
+        const question = questionMap.get(answer.questionId)
+        const point = question?.knowledgePoint || '未分类'
+        const current = stats.get(point) ?? { total: 0, wrong: 0 }
+        current.total += 1
+        if (!answer.correct) current.wrong += 1
+        stats.set(point, current)
+      }
       if (!active) return
       setAssignments(list)
       const map: Record<string, StudentProgress> = {}
-      for (const [id, progress] of entries) {
+      for (const [id, progress] of progressEntries) {
         if (progress) map[id] = progress
       }
       setProgressMap(map)
+      setWrongStats(
+        [...stats.entries()]
+          .map(([point, value]) => ({ point, ...value }))
+          .sort((a, b) => b.wrong - a.wrong),
+      )
       setLoading(false)
     }
     if (code) void loadData()
@@ -106,6 +141,26 @@ export default function StudentMap() {
               </div>
             )
           })
+        )}
+      </div>
+
+      <div className="max-w-md mx-auto mt-6">
+        <h2 className="text-lg font-bold text-slate-800">我的薄弱知识点</h2>
+        {wrongStats.length === 0 ? (
+          <p className="mt-2 text-sm text-slate-400">还没有答题记录</p>
+        ) : (
+          <div className="mt-2 flex flex-col gap-2">
+            {wrongStats.slice(0, 5).map((item) => (
+              <div key={item.point} className="rounded-xl bg-white p-3 shadow-sm">
+                <div className="flex items-center justify-between text-sm">
+                  <span className="text-slate-700">{item.point}</span>
+                  <span className={item.wrong > 0 ? 'text-red-500' : 'text-teal-600'}>
+                    错 {item.wrong} / {item.total}
+                  </span>
+                </div>
+              </div>
+            ))}
+          </div>
         )}
       </div>
 

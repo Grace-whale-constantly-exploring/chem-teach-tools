@@ -33,6 +33,12 @@ export interface ClassRoom {
   createdAt: number
 }
 
+export interface Student {
+  id: string
+  classCode: string
+  name: string
+}
+
 export interface StudentProgress {
   classCode: string
   assignmentId: string
@@ -40,6 +46,16 @@ export interface StudentProgress {
   currentLevel: number
   completedLevels: number[]
   lastActiveAt: number
+}
+
+export interface AnswerRecord {
+  classCode: string
+  assignmentId: string
+  studentName: string
+  questionId: string
+  input: string
+  correct: boolean
+  createdAt: number
 }
 
 export interface QuizAnswer {

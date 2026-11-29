@@ -1,9 +1,11 @@
 import { hasSupabase, supabase } from './supabase'
 import type {
+  AnswerRecord,
   Assignment,
   AssignmentType,
   ClassRoom,
   Question,
+  Student,
   StudentProgress,
 } from '../types'
 
@@ -14,10 +16,12 @@ interface LocalDB {
   assignments: Assignment[]
   questions: Question[]
   progress: StudentProgress[]
+  students: Student[]
+  answers: AnswerRecord[]
 }
 
 function emptyDB(): LocalDB {
-  return { classes: [], assignments: [], questions: [], progress: [] }
+  return { classes: [], assignments: [], questions: [], progress: [], students: [], answers: [] }
 }
 
 function load(): LocalDB {
@@ -30,6 +34,8 @@ function load(): LocalDB {
       assignments: parsed.assignments ?? [],
       questions: parsed.questions ?? [],
       progress: parsed.progress ?? [],
+      students: parsed.students ?? [],
+      answers: parsed.answers ?? [],
     }
   } catch {
     return emptyDB()
@@ -331,5 +337,115 @@ export const store = {
       .select()
       .eq('assignment_id', assignmentId)
     return (data ?? []).map((row) => toProgress(row as ProgressRow))
+  },
+
+  async addStudents(classCode: string, names: string[]): Promise<void> {
+    const unique = Array.from(
+      new Set(names.map((name) => name.trim()).filter(Boolean)),
+    )
+    if (!unique.length) return
+    if (!hasSupabase || !supabase) {
+      const db = load()
+      for (const name of unique) {
+        if (!db.students.some((item) => item.classCode === classCode && item.name === name)) {
+          db.students.push({ id: uid(), classCode, name })
+        }
+      }
+      save(db)
+      return
+    }
+    await supabase
+      .from('students')
+      .upsert(
+        unique.map((name) => ({ class_code: classCode, name })),
+        { onConflict: 'class_code,name' },
+      )
+  },
+
+  async listStudents(classCode: string): Promise<Student[]> {
+    if (!hasSupabase || !supabase) {
+      return load().students.filter((item) => item.classCode === classCode)
+    }
+    const { data } = await supabase
+      .from('students')
+      .select()
+      .eq('class_code', classCode)
+      .order('name')
+    return (data ?? []).map((row) => ({
+      id: row.id,
+      classCode: row.class_code,
+      name: row.name,
+    }))
+  },
+
+  async removeStudent(id: string): Promise<void> {
+    if (!hasSupabase || !supabase) {
+      const db = load()
+      db.students = db.students.filter((item) => item.id !== id)
+      save(db)
+      return
+    }
+    await supabase.from('students').delete().eq('id', id)
+  },
+
+  async recordAnswers(records: AnswerRecord[]): Promise<void> {
+    if (!records.length) return
+    if (!hasSupabase || !supabase) {
+      const db = load()
+      db.answers.push(...records)
+      save(db)
+      return
+    }
+    await supabase.from('answers').insert(
+      records.map((record) => ({
+        class_code: record.classCode,
+        assignment_id: record.assignmentId,
+        student_name: record.studentName,
+        question_id: record.questionId,
+        input: record.input,
+        correct: record.correct,
+      })),
+    )
+  },
+
+  async listAnswers(assignmentId: string): Promise<AnswerRecord[]> {
+    if (!hasSupabase || !supabase) {
+      return load().answers.filter((item) => item.assignmentId === assignmentId)
+    }
+    const { data } = await supabase
+      .from('answers')
+      .select()
+      .eq('assignment_id', assignmentId)
+    return (data ?? []).map((row) => ({
+      classCode: row.class_code,
+      assignmentId: row.assignment_id,
+      studentName: row.student_name,
+      questionId: row.question_id,
+      input: row.input ?? '',
+      correct: row.correct,
+      createdAt: new Date(row.created_at).getTime(),
+    }))
+  },
+
+  async listStudentAnswers(classCode: string, studentName: string): Promise<AnswerRecord[]> {
+    if (!hasSupabase || !supabase) {
+      return load().answers.filter(
+        (item) => item.classCode === classCode && item.studentName === studentName,
+      )
+    }
+    const { data } = await supabase
+      .from('answers')
+      .select()
+      .eq('class_code', classCode)
+      .eq('student_name', studentName)
+    return (data ?? []).map((row) => ({
+      classCode: row.class_code,
+      assignmentId: row.assignment_id,
+      studentName: row.student_name,
+      questionId: row.question_id,
+      input: row.input ?? '',
+      correct: row.correct,
+      createdAt: new Date(row.created_at).getTime(),
+    }))
   },
 }
