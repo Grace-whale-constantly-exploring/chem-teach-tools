@@ -245,15 +245,18 @@ export const store = {
     if (error) throw new Error(error.message)
   },
 
-  async deleteAssignment(id: string): Promise<void> {    if (!hasSupabase || !supabase) {
+  async deleteAssignment(id: string): Promise<void> {
+    if (!hasSupabase || !supabase) {
       const db = load()
       db.assignments = db.assignments.filter((item) => item.id !== id)
       db.questions = db.questions.filter((item) => item.assignmentId !== id)
       db.progress = db.progress.filter((item) => item.assignmentId !== id)
+      db.answers = db.answers.filter((item) => item.assignmentId !== id)
       save(db)
       return
     }
-    await supabase.from('assignments').delete().eq('id', id)
+    const { error } = await supabase.from('assignments').delete().eq('id', id)
+    if (error) throw new Error(error.message)
   },
 
   async addQuestion(input: Omit<Question, 'id'>): Promise<Question> {

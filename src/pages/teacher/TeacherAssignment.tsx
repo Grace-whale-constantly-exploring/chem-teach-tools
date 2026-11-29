@@ -191,8 +191,12 @@ export default function TeacherAssignment() {
 
   async function handleDelete() {
     if (!window.confirm('删除这个任务及其下的题目？')) return
-    await store.deleteAssignment(id)
-    navigate(`/teacher/${code}/tasks`)
+    try {
+      await store.deleteAssignment(id)
+      navigate(`/teacher/${code}/tasks`)
+    } catch (err) {
+      window.alert(err instanceof Error ? err.message : '删除失败')
+    }
   }
 
   if (!assignment) {
