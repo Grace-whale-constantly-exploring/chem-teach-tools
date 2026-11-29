@@ -360,17 +360,21 @@ export const store = {
         unique.map((name) => ({ class_code: classCode, name })),
         { onConflict: 'class_code,name' },
       )
+      .then(({ error }) => {
+        if (error) throw new Error(error.message)
+      })
   },
 
   async listStudents(classCode: string): Promise<Student[]> {
     if (!hasSupabase || !supabase) {
       return load().students.filter((item) => item.classCode === classCode)
     }
-    const { data } = await supabase
+    const { data, error } = await supabase
       .from('students')
       .select()
       .eq('class_code', classCode)
       .order('name')
+    if (error) throw new Error(error.message)
     return (data ?? []).map((row) => ({
       id: row.id,
       classCode: row.class_code,
@@ -385,7 +389,8 @@ export const store = {
       save(db)
       return
     }
-    await supabase.from('students').delete().eq('id', id)
+    const { error } = await supabase.from('students').delete().eq('id', id)
+    if (error) throw new Error(error.message)
   },
 
   async recordAnswers(records: AnswerRecord[]): Promise<void> {
