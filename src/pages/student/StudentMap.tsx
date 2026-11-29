@@ -1,22 +1,50 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { store } from '../../lib/store'
+import type { ClassRoom, StudentProgress, TaskConfig } from '../../types'
+
+const DEFAULT_TASK: TaskConfig = {
+  levelCount: 3,
+  questionsPerLevel: 3,
+  timeLimit: 180,
+}
 
 export default function StudentMap() {
   const { code = '' } = useParams()
   const navigate = useNavigate()
-  const [refresh, setRefresh] = useState(0)
   const name = localStorage.getItem('chem-student-name') ?? ''
+  const [room, setRoom] = useState<ClassRoom | undefined>(undefined)
+  const [task, setTask] = useState<TaskConfig>(DEFAULT_TASK)
+  const [progress, setProgress] = useState<StudentProgress | undefined>(undefined)
+  const [loading, setLoading] = useState(true)
 
-  const room = store.getClass(code)
-  const task = store.getTask(code) ?? {
-    levelCount: 3,
-    questionsPerLevel: 3,
-    timeLimit: 180,
+  useEffect(() => {
+    let active = true
+    async function loadData() {
+      const [roomData, taskData, progressData] = await Promise.all([
+        store.getClass(code),
+        store.getTask(code),
+        name ? store.getProgress(code, name) : Promise.resolve(undefined),
+      ])
+      if (!active) return
+      setRoom(roomData)
+      setTask(taskData ?? DEFAULT_TASK)
+      setProgress(progressData)
+      setLoading(false)
+    }
+    if (code) void loadData()
+    return () => {
+      active = false
+    }
+  }, [code, name])
+
+  if (loading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center p-6 text-slate-500">
+        加载中…
+      </div>
+    )
   }
-  const progress = store.getProgress(code, name)
-  const completed = progress?.completedLevels ?? []
-  const currentLevel = progress?.currentLevel ?? 1
 
   if (!room || !name) {
     return (
@@ -34,6 +62,9 @@ export default function StudentMap() {
     )
   }
 
+  const completed = progress?.completedLevels ?? []
+  const currentLevel = progress?.currentLevel ?? 1
+
   return (
     <div className="min-h-screen p-5">
       <header className="max-w-md mx-auto">
@@ -44,7 +75,7 @@ export default function StudentMap() {
         </p>
       </header>
 
-      <div className="max-w-md mx-auto mt-5 flex flex-col gap-3" key={refresh}>
+      <div className="max-w-md mx-auto mt-5 flex flex-col gap-3">
         {Array.from({ length: task.levelCount }, (_, index) => {
           const level = index + 1
           const done = completed.includes(level)
@@ -76,14 +107,7 @@ export default function StudentMap() {
                   </button>
                 )}
                 {done && (
-                  <button
-                    onClick={() => {
-                      setRefresh((value) => value + 1)
-                    }}
-                    className="rounded-lg border border-teal-600 px-3 py-2 text-teal-700 text-sm"
-                  >
-                    刷新进度
-                  </button>
+                  <span className="text-sm text-teal-600">已完成</span>
                 )}
               </div>
             </div>

@@ -1,5 +1,4 @@
 import { useNavigate } from 'react-router-dom'
-import { store } from '../../lib/store'
 import type { Question, QuizAnswer } from '../../types'
 
 interface ResultData {
@@ -34,7 +33,7 @@ export default function Result() {
   const data = JSON.parse(raw) as ResultData
   const questionById = new Map(data.questions.map((item) => [item.id, item]))
   const wrongCount = data.answers.filter((item) => !item.correct).length
-  const task = store.getTask(data.code) ?? { levelCount: 3, questionsPerLevel: 3, timeLimit: 180 }
+  const task = { levelCount: 3, questionsPerLevel: 3, timeLimit: 180 }
   const isLastLevel = data.level >= task.levelCount
 
   return (

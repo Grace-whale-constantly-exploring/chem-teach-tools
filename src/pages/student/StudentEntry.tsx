@@ -8,7 +8,7 @@ export default function StudentEntry() {
   const [name, setName] = useState('')
   const [error, setError] = useState('')
 
-  function handleSubmit(event: React.FormEvent) {
+  async function handleSubmit(event: React.FormEvent) {
     event.preventDefault()
     const cleanCode = code.trim()
     const cleanName = name.trim()
@@ -16,7 +16,8 @@ export default function StudentEntry() {
       setError('请填写班级码和姓名')
       return
     }
-    if (!store.getClass(cleanCode)) {
+    const room = await store.getClass(cleanCode)
+    if (!room) {
       setError('班级码不存在，请向老师确认')
       return
     }

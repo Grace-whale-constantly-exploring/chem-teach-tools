@@ -1,8 +1,14 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { isCorrect } from '../../lib/grading'
 import { store } from '../../lib/store'
-import type { Question } from '../../types'
+import type { Question, TaskConfig } from '../../types'
+
+const DEFAULT_TASK: TaskConfig = {
+  levelCount: 3,
+  questionsPerLevel: 3,
+  timeLimit: 180,
+}
 
 function shuffle<T>(items: T[]): T[] {
   return [...items].sort(() => Math.random() - 0.5)
@@ -14,30 +20,47 @@ export default function Quiz() {
   const name = localStorage.getItem('chem-student-name') ?? ''
   const levelNumber = Number(level)
 
-  const task = store.getTask(code) ?? {
-    levelCount: 3,
-    questionsPerLevel: 3,
-    timeLimit: 180,
-  }
-
-  const [questions] = useState<Question[]>(() => {
-    const pool = store.listQuestions(code)
-    return shuffle(pool).slice(0, task.questionsPerLevel)
-  })
+  const [task, setTask] = useState<TaskConfig>(DEFAULT_TASK)
+  const [questions, setQuestions] = useState<Question[]>([])
   const [inputs, setInputs] = useState<Record<string, string>>({})
-  const [remaining, setRemaining] = useState(task.timeLimit)
+  const [remaining, setRemaining] = useState(DEFAULT_TASK.timeLimit)
+  const [loading, setLoading] = useState(true)
   const [submitting, setSubmitting] = useState(false)
+  const submittedRef = useRef(false)
+
+  useEffect(() => {
+    let active = true
+    async function loadData() {
+      const [taskData, pool] = await Promise.all([
+        store.getTask(code),
+        store.listQuestions(code),
+      ])
+      if (!active) return
+      const finalTask = taskData ?? DEFAULT_TASK
+      setTask(finalTask)
+      setQuestions(
+        shuffle(pool).slice(0, finalTask.questionsPerLevel),
+      )
+      setRemaining(finalTask.timeLimit)
+      setLoading(false)
+    }
+    if (code) void loadData()
+    return () => {
+      active = false
+    }
+  }, [code])
 
   const timePercent = useMemo(
     () => Math.max(0, Math.round((remaining / task.timeLimit) * 100)),
     [remaining, task.timeLimit],
   )
 
-  function submit(force = false) {
-    if (submitting) return
+  async function submit(force = false) {
+    if (submitting || submittedRef.current) return
     if (!force && questions.some((question) => !inputs[question.id]?.trim())) {
       if (!window.confirm('还有题目没填，确定提交吗？')) return
     }
+    submittedRef.current = true
     setSubmitting(true)
     const answers = questions.map((question) => ({
       questionId: question.id,
@@ -46,7 +69,7 @@ export default function Quiz() {
     }))
     const passed = answers.every((answer) => answer.correct)
 
-    const progress = store.getProgress(code, name) ?? {
+    const progress = (await store.getProgress(code, name)) ?? {
       classCode: code,
       name,
       currentLevel: 1,
@@ -60,7 +83,7 @@ export default function Quiz() {
       progress.currentLevel = Math.max(progress.currentLevel, levelNumber + 1)
     }
     progress.lastActiveAt = Date.now()
-    store.saveProgress(progress)
+    await store.saveProgress(progress)
 
     sessionStorage.setItem(
       'chem-quiz-result',
@@ -70,14 +93,23 @@ export default function Quiz() {
   }
 
   useEffect(() => {
+    if (loading) return
     if (remaining <= 0) {
-      submit(true)
+      void submit(true)
       return
     }
     const timer = window.setTimeout(() => setRemaining((value) => value - 1), 1000)
     return () => window.clearTimeout(timer)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [remaining])
+  }, [remaining, loading])
+
+  if (loading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center p-6 text-slate-500">
+        加载题目中…
+      </div>
+    )
+  }
 
   if (!name) {
     return (
@@ -173,7 +205,7 @@ export default function Quiz() {
 
       <div className="max-w-md mx-auto mt-5 pb-8">
         <button
-          onClick={() => submit()}
+          onClick={() => void submit()}
           disabled={submitting}
           className="w-full rounded-xl bg-teal-600 py-3 text-white font-medium active:bg-teal-700 disabled:opacity-60"
         >

@@ -1,7 +1,7 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { store } from '../../lib/store'
-import type { Difficulty, QuestionType } from '../../types'
+import type { Difficulty, Question, QuestionType } from '../../types'
 
 const EMPTY_FORM = {
   knowledgePoint: '',
@@ -14,14 +14,21 @@ const EMPTY_FORM = {
 
 export default function TeacherQuestions() {
   const { code = '' } = useParams()
-  const room = store.getClass(code)
+  const [questions, setQuestions] = useState<Question[]>([])
   const [form, setForm] = useState(EMPTY_FORM)
-  const [refresh, setRefresh] = useState(0)
   const [message, setMessage] = useState('')
+  const [busy, setBusy] = useState(false)
 
-  const questions = store.listQuestions(code)
+  async function load() {
+    setQuestions(await store.listQuestions(code))
+  }
 
-  function handleSubmit(event: React.FormEvent) {
+  useEffect(() => {
+    if (code) void load()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [code])
+
+  async function handleSubmit(event: React.FormEvent) {
     event.preventDefault()
     const answers = form.answers
       .split(/[,，、]/)
@@ -31,26 +38,38 @@ export default function TeacherQuestions() {
       setMessage('请填写知识点、题干和答案')
       return
     }
-    store.addQuestion({
-      classCode: code,
-      knowledgePoint: form.knowledgePoint.trim(),
-      difficulty: form.difficulty,
-      type: form.type,
-      content: form.content.trim(),
-      answers,
-      explanation: form.explanation.trim() || undefined,
-    })
-    setForm(EMPTY_FORM)
-    setMessage('已添加')
-    setRefresh((value) => value + 1)
+    setBusy(true)
+    try {
+      await store.addQuestion({
+        classCode: code,
+        knowledgePoint: form.knowledgePoint.trim(),
+        difficulty: form.difficulty,
+        type: form.type,
+        content: form.content.trim(),
+        answers,
+        explanation: form.explanation.trim() || undefined,
+      })
+      setForm(EMPTY_FORM)
+      setMessage('已添加')
+      await load()
+    } catch (err) {
+      setMessage(err instanceof Error ? err.message : '添加失败')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function handleRemove(id: string) {
+    await store.removeQuestion(id)
+    await load()
   }
 
   return (
     <div className="min-h-screen p-5">
       <header className="max-w-2xl mx-auto flex items-center justify-between">
         <div>
-          <p className="text-sm text-slate-500">{room?.name ?? '班级'}</p>
           <h1 className="text-xl font-bold text-slate-800">题库管理</h1>
+          <p className="text-sm text-slate-500">班级码：{code}</p>
         </div>
         <div className="flex gap-2 text-sm">
           <Link
@@ -151,13 +170,14 @@ export default function TeacherQuestions() {
 
         <button
           type="submit"
-          className="mt-4 rounded-xl bg-teal-600 px-5 py-2.5 text-white font-medium"
+          disabled={busy}
+          className="mt-4 rounded-xl bg-teal-600 px-5 py-2.5 text-white font-medium disabled:opacity-60"
         >
-          添加题目
+          {busy ? '添加中…' : '添加题目'}
         </button>
       </form>
 
-      <div className="max-w-2xl mx-auto mt-5 flex flex-col gap-2" key={refresh}>
+      <div className="max-w-2xl mx-auto mt-5 flex flex-col gap-2">
         {questions.length === 0 ? (
           <p className="text-center text-sm text-slate-400">还没有题目</p>
         ) : (
@@ -177,10 +197,7 @@ export default function TeacherQuestions() {
                 </p>
               </div>
               <button
-                onClick={() => {
-                  store.removeQuestion(question.id)
-                  setRefresh((value) => value + 1)
-                }}
+                onClick={() => void handleRemove(question.id)}
                 className="text-sm text-red-500"
               >
                 删除

@@ -29,7 +29,17 @@ pnpm build
 
 ## 数据
 
-MVP 先用浏览器 localStorage（同一设备演示）。Supabase 接入是下一步。
+- 配置了 `VITE_SUPABASE_URL` / `VITE_SUPABASE_KEY` 时，使用 Supabase；
+- 没配置时，退回浏览器 localStorage（同一设备演示）。
+
+首次使用：在 Supabase 的 SQL Editor 里执行 `supabase/schema.sql` 建表。
+
+环境变量（复制 `.env.example` 为 `.env.local`）：
+
+```
+VITE_SUPABASE_URL=https://your-project.supabase.co
+VITE_SUPABASE_KEY=your-publishable-key
+```
 
 ## 技术栈
 

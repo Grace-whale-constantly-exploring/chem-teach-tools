@@ -1,14 +1,44 @@
+import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { store } from '../../lib/store'
+import type { ClassRoom, StudentProgress, TaskConfig } from '../../types'
+
+const DEFAULT_TASK: TaskConfig = {
+  levelCount: 3,
+  questionsPerLevel: 3,
+  timeLimit: 180,
+}
 
 export default function TeacherBoard() {
   const { code = '' } = useParams()
-  const room = store.getClass(code)
-  const task = store.getTask(code) ?? { levelCount: 3, questionsPerLevel: 3, timeLimit: 180 }
-  const progress = store.listProgress(code)
+  const [room, setRoom] = useState<ClassRoom | undefined>(undefined)
+  const [task, setTask] = useState<TaskConfig>(DEFAULT_TASK)
+  const [progress, setProgress] = useState<StudentProgress[]>([])
+  const [loading, setLoading] = useState(true)
+
+  useEffect(() => {
+    let active = true
+    async function load() {
+      const [roomData, taskData, progressData] = await Promise.all([
+        store.getClass(code),
+        store.getTask(code),
+        store.listProgress(code),
+      ])
+      if (!active) return
+      setRoom(roomData)
+      setTask(taskData ?? DEFAULT_TASK)
+      setProgress(progressData)
+      setLoading(false)
+    }
+    if (code) void load()
+    return () => {
+      active = false
+    }
+  }, [code])
 
   function statusOf(completed: number[]) {
-    if (completed.length >= task.levelCount) return { text: '✅ 全部过关', color: 'text-teal-700' }
+    if (completed.length >= task.levelCount)
+      return { text: '✅ 全部过关', color: 'text-teal-700' }
     if (completed.length > 0) return { text: '⏳ 进行中', color: 'text-amber-600' }
     return { text: '❌ 未开始', color: 'text-slate-400' }
   }
@@ -37,7 +67,9 @@ export default function TeacherBoard() {
       </header>
 
       <div className="max-w-2xl mx-auto mt-5 overflow-hidden rounded-2xl bg-white shadow">
-        {progress.length === 0 ? (
+        {loading ? (
+          <p className="p-6 text-center text-sm text-slate-400">加载中…</p>
+        ) : progress.length === 0 ? (
           <p className="p-6 text-center text-sm text-slate-400">还没有学生答题</p>
         ) : (
           <table className="w-full text-left text-sm">

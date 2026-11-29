@@ -1,26 +1,51 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { store } from '../../lib/store'
+import type { ClassRoom } from '../../types'
 
 export default function TeacherTask() {
   const { code = '' } = useParams()
-  const room = store.getClass(code)
-  const existing = store.getTask(code)
-  const [timeLimit, setTimeLimit] = useState(existing?.timeLimit ?? 180)
+  const [room, setRoom] = useState<ClassRoom | undefined>(undefined)
+  const [timeLimit, setTimeLimit] = useState(180)
   const [message, setMessage] = useState('')
+  const [busy, setBusy] = useState(false)
 
-  function handleSave(event: React.FormEvent) {
+  useEffect(() => {
+    let active = true
+    async function load() {
+      const [roomData, taskData] = await Promise.all([
+        store.getClass(code),
+        store.getTask(code),
+      ])
+      if (!active) return
+      setRoom(roomData)
+      if (taskData) setTimeLimit(taskData.timeLimit)
+    }
+    if (code) void load()
+    return () => {
+      active = false
+    }
+  }, [code])
+
+  async function handleSave(event: React.FormEvent) {
     event.preventDefault()
     if (timeLimit < 30 || timeLimit > 3600) {
       setMessage('限时建议在 30–3600 秒之间')
       return
     }
-    store.setTask(code, {
-      levelCount: 3,
-      questionsPerLevel: 3,
-      timeLimit,
-    })
-    setMessage('已保存')
+    setBusy(true)
+    try {
+      await store.setTask(code, {
+        levelCount: 3,
+        questionsPerLevel: 3,
+        timeLimit,
+      })
+      setMessage('已保存')
+    } catch (err) {
+      setMessage(err instanceof Error ? err.message : '保存失败')
+    } finally {
+      setBusy(false)
+    }
   }
 
   return (
@@ -56,9 +81,10 @@ export default function TeacherTask() {
 
         <button
           type="submit"
-          className="mt-4 w-full rounded-xl bg-teal-600 py-3 text-white font-medium"
+          disabled={busy}
+          className="mt-4 w-full rounded-xl bg-teal-600 py-3 text-white font-medium disabled:opacity-60"
         >
-          保存任务
+          {busy ? '保存中…' : '保存任务'}
         </button>
       </form>
 

@@ -9,27 +9,42 @@ export default function TeacherLogin() {
   const [password, setPassword] = useState('')
   const [className, setClassName] = useState('')
   const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
 
-  function handleLogin(event: React.FormEvent) {
+  async function handleLogin(event: React.FormEvent) {
     event.preventDefault()
-    const room = store.getClass(code.trim())
-    if (!room || room.password !== password) {
-      setError('班级码或密码不正确')
-      return
+    setBusy(true)
+    try {
+      const room = await store.getClass(code.trim())
+      if (!room || room.password !== password) {
+        setError('班级码或密码不正确')
+        return
+      }
+      localStorage.setItem('chem-teacher-code', room.code)
+      navigate(`/teacher/${room.code}/questions`)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : '登录失败')
+    } finally {
+      setBusy(false)
     }
-    localStorage.setItem('chem-teacher-code', room.code)
-    navigate(`/teacher/${room.code}/questions`)
   }
 
-  function handleCreate(event: React.FormEvent) {
+  async function handleCreate(event: React.FormEvent) {
     event.preventDefault()
     if (!className.trim() || password.length < 4) {
       setError('请填写班级名，密码至少 4 位')
       return
     }
-    const room = store.createClass(className.trim(), password)
-    localStorage.setItem('chem-teacher-code', room.code)
-    navigate(`/teacher/${room.code}/questions`)
+    setBusy(true)
+    try {
+      const room = await store.createClass(className.trim(), password)
+      localStorage.setItem('chem-teacher-code', room.code)
+      navigate(`/teacher/${room.code}/questions`)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : '创建班级失败')
+    } finally {
+      setBusy(false)
+    }
   }
 
   return (
@@ -85,9 +100,10 @@ export default function TeacherLogin() {
             {error && <p className="mt-3 text-sm text-red-600">{error}</p>}
             <button
               type="submit"
-              className="mt-4 w-full rounded-xl bg-teal-600 py-3 text-white font-medium"
+              disabled={busy}
+              className="mt-4 w-full rounded-xl bg-teal-600 py-3 text-white font-medium disabled:opacity-60"
             >
-              登录
+              {busy ? '登录中…' : '登录'}
             </button>
           </form>
         ) : (
@@ -113,9 +129,10 @@ export default function TeacherLogin() {
             {error && <p className="mt-3 text-sm text-red-600">{error}</p>}
             <button
               type="submit"
-              className="mt-4 w-full rounded-xl bg-teal-600 py-3 text-white font-medium"
+              disabled={busy}
+              className="mt-4 w-full rounded-xl bg-teal-600 py-3 text-white font-medium disabled:opacity-60"
             >
-              创建班级
+              {busy ? '创建中…' : '创建班级'}
             </button>
           </form>
         )}
