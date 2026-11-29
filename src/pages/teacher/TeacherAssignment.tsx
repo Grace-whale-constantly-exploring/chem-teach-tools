@@ -82,8 +82,24 @@ export default function TeacherAssignment() {
     return { question, right, wrong: records.length - right }
   })
 
-  const studentWrong = (name: string) =>
-    [...latest.values()].filter((item) => item.studentName === name && !item.correct)
+  const studentWrong = (name: string) => {
+    const map = new Map<string, { questionId: string; count: number; lastInput: string }>()
+    for (const answer of rosterAnswers) {
+      if (answer.studentName !== name || answer.correct) continue
+      const prev = map.get(answer.questionId)
+      if (prev) {
+        prev.count += 1
+        prev.lastInput = answer.input
+      } else {
+        map.set(answer.questionId, {
+          questionId: answer.questionId,
+          count: 1,
+          lastInput: answer.input,
+        })
+      }
+    }
+    return [...map.values()]
+  }
 
   function handleParse() {
     const result = parsePastedQuestions(text)
@@ -233,14 +249,18 @@ export default function TeacherAssignment() {
                       {wrongs.length === 0 ? (
                         <p className="text-slate-400">没有错题</p>
                       ) : (
-                        wrongs.map((answer) => {
-                          const question = questions.find((item) => item.id === answer.questionId)
+                        wrongs.map((item) => {
+                          const question = questions.find((q) => q.id === item.questionId)
                           if (!question) return null
                           return (
-                            <div key={answer.questionId} className="py-1">
+                            <div key={item.questionId} className="py-1">
                               <p className="text-slate-700">{question.content}</p>
-                              <p className="text-xs text-red-500">他的答案：{answer.input || '（空）'}</p>
-                              <p className="text-xs text-slate-400">正确答案：{question.answers.join(' / ')}</p>
+                              <p className="text-xs text-red-500">
+                                错过 {item.count} 次 · 最近答案：{item.lastInput || '（空）'}
+                              </p>
+                              <p className="text-xs text-slate-400">
+                                正确答案：{question.answers.join(' / ')}
+                              </p>
                             </div>
                           )
                         })
