@@ -1,4 +1,4 @@
-export type QuestionType = 'fill' | 'judge'
+export type QuestionType = 'fill' | 'judge' | 'choice'
 
 export type Difficulty = 1 | 2 | 3
 
@@ -25,6 +25,7 @@ export interface Question {
   difficulty: Difficulty
   type: QuestionType
   content: string
+  options?: string[]
   answers: string[]
   explanation?: string
 }

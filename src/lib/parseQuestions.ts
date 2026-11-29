@@ -4,6 +4,7 @@ export interface ParsedQuestion {
   content: string
   answers: string[]
   type: QuestionType
+  options?: string[]
   difficulty: Difficulty
   knowledgePoint: string
   explanation?: string
@@ -13,9 +14,12 @@ function stripNumber(line: string): string {
   return line.replace(/^\s*\d+\s*[.、．)）]\s*/, '').trim()
 }
 
+const OPTION_START = /^[A-D][.、．)）]/
+const OPTION_SPLIT = /(?=[A-D][.、．)）])/
+
 /**
  * 把粘贴进来的整份题目切成一道道题。
- * 规则：数字题号开头（1. / 1、/ 1) / 1．）作为一题起点；
+ * 规则：数字题号开头作为一题起点；A/B/C/D 行识别为选择题选项；
  * 「答案：」「解析：」行单独识别。
  */
 export function parsePastedQuestions(text: string): ParsedQuestion[] {
@@ -43,6 +47,7 @@ export function parsePastedQuestions(text: string): ParsedQuestion[] {
     let answer = ''
     let explanation = ''
     const contentLines: string[] = []
+    const optionLines: string[] = []
 
     for (const line of nonEmpty) {
       const answerMatch = line.match(/^\s*(?:答案|参考答案|答)[:：]\s*(.+)$/)
@@ -51,9 +56,20 @@ export function parsePastedQuestions(text: string): ParsedQuestion[] {
         answer = answerMatch[1].trim()
       } else if (explainMatch) {
         explanation = explainMatch[1].trim()
+      } else if (OPTION_START.test(line.trim())) {
+        optionLines.push(line.trim())
       } else if (!answer) {
         contentLines.push(line)
       }
+    }
+
+    let options: string[] | undefined
+    if (optionLines.length) {
+      options = optionLines
+        .join(' ')
+        .split(OPTION_SPLIT)
+        .map((item) => item.trim())
+        .filter(Boolean)
     }
 
     const content = stripNumber(contentLines.join('\n').trim())
@@ -61,10 +77,17 @@ export function parsePastedQuestions(text: string): ParsedQuestion[] {
 
     const judgeByText = /判断|对错|正确与否|是否正确/.test(content)
     const judgeByAnswer = /^[对错]$/.test(answer)
-    const type: QuestionType = judgeByText || judgeByAnswer ? 'judge' : 'fill'
+    const type: QuestionType = options?.length
+      ? 'choice'
+      : judgeByText || judgeByAnswer
+        ? 'judge'
+        : 'fill'
 
     let answers: string[]
-    if (type === 'judge') {
+    if (type === 'choice') {
+      const letter = answer.match(/[A-D]/)?.[0]
+      answers = letter ? [letter] : []
+    } else if (type === 'judge') {
       answers = [answer.includes('错') ? '错' : '对']
     } else {
       answers = answer
@@ -72,12 +95,12 @@ export function parsePastedQuestions(text: string): ParsedQuestion[] {
         .map((item) => item.trim())
         .filter(Boolean)
     }
-    if (!answers.length) continue
 
     parsed.push({
       content,
       answers,
       type,
+      options,
       difficulty: 1,
       knowledgePoint: '批量导入',
       explanation: explanation || undefined,

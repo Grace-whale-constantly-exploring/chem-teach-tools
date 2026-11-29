@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { parsePastedQuestions, type ParsedQuestion } from '../../lib/parseQuestions'
 import { extractTextFromFile } from '../../lib/extractText'
+import { parseAnswers } from '../../lib/parseAnswers'
 import { store } from '../../lib/store'
 import type {
   AnswerRecord,
@@ -29,6 +30,7 @@ export default function TeacherAssignment() {
   const [text, setText] = useState('')
   const [parsed, setParsed] = useState<ParsedQuestion[]>([])
   const [message, setMessage] = useState('')
+  const [answerText, setAnswerText] = useState('')
   const [busy, setBusy] = useState(false)
   const [expanded, setExpanded] = useState<string | null>(null)
 
@@ -169,6 +171,31 @@ export default function TeacherAssignment() {
       await load()
     } catch (err) {
       setMessage(err instanceof Error ? err.message : '导入失败')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function handleImportAnswers() {
+    const parsedAnswers = parseAnswers(answerText)
+    if (!parsedAnswers.length) {
+      setMessage('没有识别到答案，格式如 1.C 2.B 3.A')
+      return
+    }
+    setBusy(true)
+    try {
+      let updated = 0
+      for (const item of parsedAnswers) {
+        const question = questions[item.number - 1]
+        if (!question) continue
+        await store.updateQuestionAnswers(question.id, [item.answer])
+        updated += 1
+      }
+      setMessage(`已回填 ${updated} 道题的答案`)
+      setAnswerText('')
+      await load()
+    } catch (err) {
+      setMessage(err instanceof Error ? err.message : '答案回填失败')
     } finally {
       setBusy(false)
     }
@@ -398,6 +425,27 @@ export default function TeacherAssignment() {
             </button>
           </div>
         )}
+      </section>
+
+      <section className="max-w-2xl mx-auto mt-4 rounded-2xl bg-white p-4 shadow">
+        <h2 className="font-medium text-slate-800">导入答案</h2>
+        <p className="mt-1 text-xs text-slate-400">
+          题目和答案可以来自不同 Word：先导入题目，再把答案贴进来，按题号回填。
+        </p>
+        <textarea
+          value={answerText}
+          onChange={(event) => setAnswerText(event.target.value)}
+          rows={4}
+          placeholder="1.C 2.B 3.A"
+          className="mt-2 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-teal-500"
+        />
+        <button
+          onClick={() => void handleImportAnswers()}
+          disabled={busy}
+          className="mt-3 rounded-xl bg-teal-600 px-5 py-2.5 text-white font-medium disabled:opacity-60"
+        >
+          回填答案
+        </button>
       </section>
 
       <section className="max-w-2xl mx-auto mt-4 rounded-2xl bg-white p-4 shadow">

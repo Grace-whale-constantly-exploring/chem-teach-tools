@@ -166,7 +166,28 @@ export default function Quiz() {
             </p>
             <p className="mt-2 text-slate-800">{question.content}</p>
 
-            {question.type === 'fill' ? (
+            {question.type === 'choice' ? (
+              <div className="mt-3 flex flex-col gap-2">
+                {(question.options ?? []).map((option) => {
+                  const letter = option.trim().charAt(0).toUpperCase()
+                  return (
+                    <button
+                      key={option}
+                      onClick={() =>
+                        setInputs((value) => ({ ...value, [question.id]: letter }))
+                      }
+                      className={`rounded-lg border px-3 py-2 text-left text-sm ${
+                        inputs[question.id] === letter
+                          ? 'border-teal-600 bg-teal-50 text-teal-700'
+                          : 'border-slate-300 text-slate-600'
+                      }`}
+                    >
+                      {option}
+                    </button>
+                  )
+                })}
+              </div>
+            ) : question.type === 'fill' ? (
               <input
                 value={inputs[question.id] ?? ''}
                 onChange={(event) =>

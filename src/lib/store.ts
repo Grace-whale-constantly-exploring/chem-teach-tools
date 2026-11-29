@@ -74,6 +74,7 @@ interface QuestionRow {
   difficulty: number
   type: string
   content: string
+  options: string[] | null
   answers: string[]
   explanation: string | null
 }
@@ -107,8 +108,9 @@ function toQuestion(row: QuestionRow): Question {
     assignmentId: row.assignment_id,
     knowledgePoint: row.knowledge_point,
     difficulty: (row.difficulty === 2 ? 2 : row.difficulty === 3 ? 3 : 1),
-    type: row.type === 'judge' ? 'judge' : 'fill',
+    type: row.type === 'judge' ? 'judge' : row.type === 'choice' ? 'choice' : 'fill',
     content: row.content,
+    options: row.options ?? undefined,
     answers: row.answers ?? [],
     explanation: row.explanation ?? undefined,
   }
@@ -276,6 +278,7 @@ export const store = {
         difficulty: input.difficulty,
         type: input.type,
         content: input.content,
+        options: input.options ?? null,
         answers: input.answers,
         explanation: input.explanation ?? null,
       })
@@ -295,6 +298,18 @@ export const store = {
       .eq('assignment_id', assignmentId)
       .order('created_at', { ascending: true })
     return (data ?? []).map((row) => toQuestion(row as QuestionRow))
+  },
+
+  async updateQuestionAnswers(id: string, answers: string[]): Promise<void> {
+    if (!hasSupabase || !supabase) {
+      const db = load()
+      const item = db.questions.find((question) => question.id === id)
+      if (item) item.answers = answers
+      save(db)
+      return
+    }
+    const { error } = await supabase.from('questions').update({ answers }).eq('id', id)
+    if (error) throw new Error(error.message)
   },
 
   async removeQuestion(id: string): Promise<void> {
