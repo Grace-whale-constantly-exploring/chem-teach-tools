@@ -52,17 +52,27 @@ export default function TeacherAssignment() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id])
 
+  const validNames = new Set(students.map((student) => student.name))
+  const rosterAnswers = validNames.size
+    ? answers.filter((answer) => validNames.has(answer.studentName))
+    : answers
   const latest = new Map<string, AnswerRecord>()
-  for (const answer of answers) {
+  for (const answer of rosterAnswers) {
     const key = `${answer.studentName}|${answer.questionId}`
     const prev = latest.get(key)
     if (!prev || answer.createdAt > prev.createdAt) latest.set(key, answer)
   }
 
   const completedNames = new Set(
-    progress.filter((item) => item.completedLevels.includes(1)).map((item) => item.name),
+    progress
+      .filter(
+        (item) =>
+          item.completedLevels.includes(1) &&
+          (validNames.size === 0 || validNames.has(item.name)),
+      )
+      .map((item) => item.name),
   )
-  const totalStudents = students.length || progress.length
+  const totalStudents = students.length
   const completedCount = completedNames.size
   const notCompletedCount = Math.max(0, totalStudents - completedCount)
 
