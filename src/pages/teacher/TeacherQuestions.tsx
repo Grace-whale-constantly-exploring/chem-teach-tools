@@ -73,6 +73,12 @@ export default function TeacherQuestions() {
         </div>
         <div className="flex gap-2 text-sm">
           <Link
+            to={`/teacher/${code}/import`}
+            className="rounded-lg border border-teal-600 px-3 py-2 text-teal-700"
+          >
+            批量导入
+          </Link>
+          <Link
             to={`/teacher/${code}/task`}
             className="rounded-lg border border-slate-300 px-3 py-2 text-slate-600"
           >

@@ -8,6 +8,7 @@ import TeacherLogin from './pages/teacher/TeacherLogin'
 import TeacherQuestions from './pages/teacher/TeacherQuestions'
 import TeacherTask from './pages/teacher/TeacherTask'
 import TeacherBoard from './pages/teacher/TeacherBoard'
+import BatchImport from './pages/teacher/BatchImport'
 
 export default function App() {
   return (
@@ -19,6 +20,7 @@ export default function App() {
       <Route path="/student/:code/result" element={<Result />} />
       <Route path="/teacher" element={<TeacherLogin />} />
       <Route path="/teacher/:code/questions" element={<TeacherQuestions />} />
+      <Route path="/teacher/:code/import" element={<BatchImport />} />
       <Route path="/teacher/:code/task" element={<TeacherTask />} />
       <Route path="/teacher/:code/board" element={<TeacherBoard />} />
     </Routes>
