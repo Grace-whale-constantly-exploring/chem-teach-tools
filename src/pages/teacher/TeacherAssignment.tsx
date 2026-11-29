@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { parsePastedQuestions, type ParsedQuestion } from '../../lib/parseQuestions'
+import { extractTextFromFile } from '../../lib/extractText'
 import { store } from '../../lib/store'
 import type {
   AnswerRecord,
@@ -56,12 +57,6 @@ export default function TeacherAssignment() {
   const rosterAnswers = validNames.size
     ? answers.filter((answer) => validNames.has(answer.studentName))
     : answers
-  const latest = new Map<string, AnswerRecord>()
-  for (const answer of rosterAnswers) {
-    const key = `${answer.studentName}|${answer.questionId}`
-    const prev = latest.get(key)
-    if (!prev || answer.createdAt > prev.createdAt) latest.set(key, answer)
-  }
 
   const completedNames = new Set(
     progress
@@ -76,10 +71,30 @@ export default function TeacherAssignment() {
   const completedCount = completedNames.size
   const notCompletedCount = Math.max(0, totalStudents - completedCount)
 
+  const wrongByQuestion = new Map<string, { students: Set<string>; count: number }>()
+  const participantsByQuestion = new Map<string, Set<string>>()
+  for (const answer of rosterAnswers) {
+    const participants = participantsByQuestion.get(answer.questionId) ?? new Set<string>()
+    participants.add(answer.studentName)
+    participantsByQuestion.set(answer.questionId, participants)
+    if (answer.correct) continue
+    const entry = wrongByQuestion.get(answer.questionId) ?? {
+      students: new Set<string>(),
+      count: 0,
+    }
+    entry.students.add(answer.studentName)
+    entry.count += 1
+    wrongByQuestion.set(answer.questionId, entry)
+  }
+
   const perQuestion = questions.map((question) => {
-    const records = [...latest.values()].filter((item) => item.questionId === question.id)
-    const right = records.filter((item) => item.correct).length
-    return { question, right, wrong: records.length - right }
+    const entry = wrongByQuestion.get(question.id)
+    return {
+      question,
+      wrongStudents: entry?.students.size ?? 0,
+      wrongCount: entry?.count ?? 0,
+      participants: participantsByQuestion.get(question.id)?.size ?? 0,
+    }
   })
 
   const studentWrong = (name: string) => {
@@ -99,6 +114,23 @@ export default function TeacherAssignment() {
       }
     }
     return [...map.values()]
+  }
+
+  async function handleFile(event: React.ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0]
+    if (!file) return
+    setBusy(true)
+    try {
+      const extracted = await extractTextFromFile(file)
+      setText(extracted)
+      setParsed([])
+      setMessage('已提取文本，点「识别题目」切分')
+    } catch (err) {
+      setMessage(err instanceof Error ? err.message : '文件解析失败')
+    } finally {
+      setBusy(false)
+      event.target.value = ''
+    }
   }
 
   function handleParse() {
@@ -203,17 +235,19 @@ export default function TeacherAssignment() {
           <p className="mt-2 text-sm text-slate-400">还没有题目</p>
         ) : (
           <div className="mt-3 flex flex-col gap-3">
-            {perQuestion.map(({ question, right, wrong }) => {
-              const total = Math.max(1, right + wrong)
+            {perQuestion.map(({ question, wrongStudents, wrongCount, participants }) => {
+              const total = Math.max(1, participants)
               return (
                 <div key={question.id}>
                   <p className="text-sm text-slate-700">{question.content.slice(0, 40)}</p>
                   <div className="mt-1 flex h-4 overflow-hidden rounded-full bg-slate-100">
-                    <div className="bg-teal-500" style={{ width: `${(right / total) * 100}%` }} />
-                    <div className="bg-red-400" style={{ width: `${(wrong / total) * 100}%` }} />
+                    <div
+                      className="bg-red-400"
+                      style={{ width: `${(wrongStudents / total) * 100}%` }}
+                    />
                   </div>
                   <p className="mt-1 text-xs text-slate-400">
-                    ✅ {right} 人 · ❌ {wrong} 人
+                    ❌ {wrongStudents} 人错过 · 共 {wrongCount} 次 · 参与 {participants} 人
                   </p>
                 </div>
               )
@@ -276,6 +310,10 @@ export default function TeacherAssignment() {
 
       <section className="max-w-2xl mx-auto mt-4 rounded-2xl bg-white p-4 shadow">
         <h2 className="font-medium text-slate-800">批量导入题目</h2>
+        <label className="mt-2 inline-block cursor-pointer rounded-lg border border-teal-600 px-4 py-2 text-sm text-teal-700">
+          上传 Word / PDF
+          <input type="file" accept=".docx,.pdf" onChange={handleFile} className="hidden" />
+        </label>
         <textarea
           value={text}
           onChange={(event) => setText(event.target.value)}
