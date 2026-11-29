@@ -16,20 +16,23 @@ function stripNumber(line: string): string {
 
 const OPTION_START = /^[A-D][.、．)）]/
 const OPTION_SPLIT = /(?=[A-D][.、．)）])/
+const QUESTION_START = /^\s*\d+\s*[.、．)）]/
+const TABLE_LIKE = /\|/
 
 /**
  * 把粘贴进来的整份题目切成一道道题。
- * 规则：数字题号开头作为一题起点；A/B/C/D 行识别为选择题选项；
- * 「答案：」「解析：」行单独识别。
+ * - 只有以数字题号开头的块才算题目（标题、说明文字会被跳过）；
+ * - 表格行（含 | 或纯数字/小数）跳过；
+ * - A/B/C/D 行识别为选择题选项；
+ * - 「答案：」「解析：」行单独识别。
  */
 export function parsePastedQuestions(text: string): ParsedQuestion[] {
   const lines = text.split(/\r?\n/)
   const blocks: string[][] = []
   let current: string[] = []
-  const startRe = /^\s*\d+\s*[.、．)）]/
 
   for (const line of lines) {
-    if (startRe.test(line)) {
+    if (QUESTION_START.test(line)) {
       if (current.length) blocks.push(current)
       current = [line]
     } else {
@@ -43,6 +46,8 @@ export function parsePastedQuestions(text: string): ParsedQuestion[] {
   for (const block of blocks) {
     const nonEmpty = block.filter((line) => line.trim())
     if (!nonEmpty.length) continue
+    // 首行不是题号的块（标题、页眉、说明）直接跳过。
+    if (!QUESTION_START.test(nonEmpty[0].trim())) continue
 
     let answer = ''
     let explanation = ''
@@ -50,14 +55,17 @@ export function parsePastedQuestions(text: string): ParsedQuestion[] {
     const optionLines: string[] = []
 
     for (const line of nonEmpty) {
-      const answerMatch = line.match(/^\s*(?:答案|参考答案|答)[:：]\s*(.+)$/)
-      const explainMatch = line.match(/^\s*(?:解析|解答)[:：]\s*(.+)$/)
+      const trimmed = line.trim()
+      if (TABLE_LIKE.test(trimmed)) continue
+      if (/^\d+(\.\d+)?$/.test(trimmed)) continue
+      const answerMatch = trimmed.match(/^\s*(?:答案|参考答案|答)[:：]\s*(.+)$/)
+      const explainMatch = trimmed.match(/^\s*(?:解析|解答)[:：]\s*(.+)$/)
       if (answerMatch) {
         answer = answerMatch[1].trim()
       } else if (explainMatch) {
         explanation = explainMatch[1].trim()
-      } else if (OPTION_START.test(line.trim())) {
-        optionLines.push(line.trim())
+      } else if (OPTION_START.test(trimmed)) {
+        optionLines.push(trimmed)
       } else if (!answer) {
         contentLines.push(line)
       }
