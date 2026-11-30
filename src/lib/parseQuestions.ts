@@ -14,6 +14,15 @@ function stripNumber(line: string): string {
   return line.replace(/^\s*\d+\s*[.、．)）]\s*/, '').trim()
 }
 
+// 清理题干里的多余空格、纯横线行（Word 边框/下划线残留）、过多空行。
+function cleanContent(text: string): string {
+  return text
+    .replace(/[ \t]+/g, ' ')
+    .replace(/^[_\-\u2014]{3,}\s*$/gm, '')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim()
+}
+
 const LETTERS = 'A-DＡ-Ｄ'
 const OPTION_START = new RegExp(`^(?:[${LETTERS}][.、．)）]|[（(][${LETTERS}][)）])`)
 const OPTION_SPLIT = new RegExp(`(?=(?:[${LETTERS}][.、．)）]|[（(][${LETTERS}][)）]))`)
@@ -99,7 +108,7 @@ export function parsePastedQuestions(text: string): ParsedQuestion[] {
         .filter(Boolean)
     }
 
-    let content = stripNumber(contentLines.join('\n').trim())
+    let content = cleanContent(stripNumber(contentLines.join('\n').trim()))
     if (!content) continue
 
     // 选项和题干挤在同一行时，从题干里再拆一次。

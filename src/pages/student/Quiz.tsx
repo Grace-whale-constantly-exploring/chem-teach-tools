@@ -42,18 +42,28 @@ export default function Quiz() {
     return Math.max(0, Math.round((remaining / total) * 100))
   }, [remaining, assignment])
 
+  function collectInput(question: Question): string {
+    if (question.type !== 'fill') return inputs[question.id] ?? ''
+    const blankCount = (question.content.match(/_{2,}/g) ?? []).length || 1
+    if (blankCount <= 1) return inputs[question.id] ?? ''
+    return Array.from({ length: blankCount }, (_, index) => inputs[`${question.id}:${index}`] ?? '').join('|')
+  }
+
   async function submit(force = false) {
     if (submitting || submittedRef.current) return
-    if (!force && questions.some((question) => !inputs[question.id]?.trim())) {
+    if (!force && questions.some((question) => !collectInput(question).replace(/\|/g, '').trim())) {
       if (!window.confirm('还有题目没填，确定提交吗？')) return
     }
     submittedRef.current = true
     setSubmitting(true)
-    const answers = questions.map((question) => ({
-      questionId: question.id,
-      input: inputs[question.id] ?? '',
-      correct: isCorrect(inputs[question.id] ?? '', question.answers),
-    }))
+    const answers = questions.map((question) => {
+      const input = collectInput(question)
+      return {
+        questionId: question.id,
+        input,
+        correct: isCorrect(input, question.answers),
+      }
+    })
     const passed = answers.every((answer) => answer.correct)
 
     const progress = (await store.getProgress(assignmentId, name)) ?? {
@@ -191,17 +201,44 @@ export default function Quiz() {
                 })}
               </div>
             ) : question.type === 'fill' ? (
-              <input
-                value={inputs[question.id] ?? ''}
-                onChange={(event) =>
-                  setInputs((value) => ({
-                    ...value,
-                    [question.id]: event.target.value,
-                  }))
+              (() => {
+                const blankCount = (question.content.match(/_{2,}/g) ?? []).length || 1
+                if (blankCount <= 1) {
+                  return (
+                    <input
+                      value={inputs[question.id] ?? ''}
+                      onChange={(event) =>
+                        setInputs((value) => ({
+                          ...value,
+                          [question.id]: event.target.value,
+                        }))
+                      }
+                      placeholder="输入答案"
+                      className="mt-3 w-full rounded-lg border border-slate-300 px-3 py-2 text-base outline-none focus:border-teal-500"
+                    />
+                  )
                 }
-                placeholder="输入答案"
-                className="mt-3 w-full rounded-lg border border-slate-300 px-3 py-2 text-base outline-none focus:border-teal-500"
-              />
+                return (
+                  <div className="mt-3 flex flex-col gap-2">
+                    {Array.from({ length: blankCount }, (_, index) => (
+                      <div key={index} className="flex items-center gap-2">
+                        <span className="w-10 text-xs text-slate-400">空 {index + 1}</span>
+                        <input
+                          value={inputs[`${question.id}:${index}`] ?? ''}
+                          onChange={(event) =>
+                            setInputs((value) => ({
+                              ...value,
+                              [`${question.id}:${index}`]: event.target.value,
+                            }))
+                          }
+                          placeholder={`第 ${index + 1} 空`}
+                          className="flex-1 rounded-lg border border-slate-300 px-3 py-2 text-base outline-none focus:border-teal-500"
+                        />
+                      </div>
+                    ))}
+                  </div>
+                )
+              })()
             ) : (
               <div className="mt-3 flex gap-3">
                 {['对', '错'].map((option) => (

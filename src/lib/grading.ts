@@ -38,6 +38,14 @@ export function normalize(input: string): string {
 }
 
 export function isCorrect(input: string, accepted: string[]): boolean {
+  const parts = input.split('|')
+  if (parts.length > 1) {
+    // 多空填空：逐空比较，答案不足时用最后一个兜底。
+    return parts.every((part, index) => {
+      const expected = accepted[index] ?? accepted[accepted.length - 1] ?? ''
+      return normalize(part) === normalize(expected)
+    })
+  }
   const value = normalize(input)
   if (!value) return false
   return accepted.some((item) => normalize(item) === value)
