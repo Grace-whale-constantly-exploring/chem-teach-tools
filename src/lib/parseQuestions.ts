@@ -17,8 +17,10 @@ function stripNumber(line: string): string {
 const LETTERS = 'A-DＡ-Ｄ'
 const OPTION_START = new RegExp(`^(?:[${LETTERS}][.、．)）]|[（(][${LETTERS}][)）])`)
 const OPTION_SPLIT = new RegExp(`(?=(?:[${LETTERS}][.、．)）]|[（(][${LETTERS}][)）]))`)
-const QUESTION_START = /^\s*(?:[★☆◆■●※])?\s*\d+\s*[.、．)）]/
-const TABLE_LIKE = /\|/
+// 题号后不能紧跟数字，避免把表格里的 0.160 当成题号。
+const QUESTION_START = /^\s*(?:[★☆◆■●※])?\s*\d+\s*[.、．)）](?!\d)/
+// 表格行（含 | 或 tab）跳过。
+const TABLE_LIKE = /\||\t/
 
 /**
  * 把粘贴进来的整份题目切成一道道题。
@@ -27,6 +29,18 @@ const TABLE_LIKE = /\|/
  * - A/B/C/D 行识别为选择题选项；
  * - 「答案：」「解析：」行单独识别。
  */
+function splitInlineOptions(text: string): { content: string; options: string[] } {
+  const parts = text.split(OPTION_SPLIT).map((item) => item.trim()).filter(Boolean)
+  const options = parts.filter((item) => OPTION_START.test(item))
+  if (options.length >= 2) {
+    return {
+      content: parts.filter((item) => !OPTION_START.test(item)).join('\n'),
+      options,
+    }
+  }
+  return { content: text, options: [] }
+}
+
 export function parsePastedQuestions(text: string): ParsedQuestion[] {
   const lines = text.split(/\r?\n/)
   const blocks: string[][] = []
@@ -81,8 +95,17 @@ export function parsePastedQuestions(text: string): ParsedQuestion[] {
         .filter(Boolean)
     }
 
-    const content = stripNumber(contentLines.join('\n').trim())
+    let content = stripNumber(contentLines.join('\n').trim())
     if (!content) continue
+
+    // 选项和题干挤在同一行时，从题干里再拆一次。
+    if (!options?.length) {
+      const inline = splitInlineOptions(content)
+      if (inline.options.length >= 2) {
+        options = inline.options
+        content = inline.content
+      }
+    }
 
     const judgeByText = /判断|对错|正确与否|是否正确/.test(content)
     const judgeByAnswer = /^[对错]$/.test(answer)
