@@ -165,7 +165,7 @@ export default function Quiz() {
             <p className="text-xs text-slate-400">
               第 {index + 1} 题 · 难度{question.difficulty}
             </p>
-            <p className="mt-2 text-slate-800">
+            <p className="mt-2 whitespace-pre-wrap text-slate-800">
               <ChemText text={question.content} />
             </p>
 

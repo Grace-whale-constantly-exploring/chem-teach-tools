@@ -62,7 +62,7 @@ export default function Result() {
               }`}
             >
               <p className="text-sm text-slate-400">第 {index + 1} 题</p>
-              <p className="mt-1 text-slate-800">
+              <p className="mt-1 whitespace-pre-wrap text-slate-800">
                 <ChemText text={question.content} />
               </p>
               <p className="mt-2 text-sm text-slate-600">

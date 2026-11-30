@@ -13,8 +13,8 @@ function parseEqField(code: string): string {
   text = text.replace(/\\[a-zA-Z]+\d*/g, '')
   text = text.replace(/[()]/g, '')
   text = text.replace(/,/g, ' ')
-  // 连续重复字符去重：===== → =
-  text = text.replace(/(.)\1+/g, '$1')
+  // 只把连续等号收成一个（===== → =），不能碰数字（300℃ 不能被去重成 30℃）。
+  text = text.replace(/=+/g, '=')
   text = text.trim()
   // 等号 + 反应条件 → =（条件）
   const equals = text.match(/^=+/)
