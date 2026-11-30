@@ -455,7 +455,12 @@ export default function TeacherAssignment() {
             <div key={question.id} className="flex items-start justify-between gap-3 rounded-lg border border-slate-100 p-2">
               <div>
                 <p className="text-xs text-slate-400">
-                  {question.type === 'fill' ? '填空' : '判断'} · 难度{question.difficulty}
+                  {question.type === 'fill'
+                    ? '填空'
+                    : question.type === 'judge'
+                      ? '判断'
+                      : `选择（${question.options?.length ?? 0} 选项）`}{' '}
+                  · 难度{question.difficulty}
                 </p>
                 <p className="text-sm text-slate-800">{question.content}</p>
                 <p className="text-xs text-slate-500">答案：{question.answers.join(' / ')}</p>
