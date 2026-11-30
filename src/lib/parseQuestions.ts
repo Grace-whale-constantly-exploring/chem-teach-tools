@@ -73,6 +73,10 @@ export function parsePastedQuestions(text: string): ParsedQuestion[] {
       const trimmed = line.trim()
       if (TABLE_LIKE.test(trimmed)) continue
       if (/^\d+(\.\d+)?$/.test(trimmed)) continue
+      // Word 表格被 mammoth 拆成单个单元格（X / Y / 0.160 这类），跳过。
+      if (/^[A-Za-z]{1,2}$/.test(trimmed)) continue
+      if (/^[+\-−]\d/.test(trimmed)) continue
+      if (/^(元素符号|原子半径|主要化合价|原子序数|化合价)/.test(trimmed)) continue
       const answerMatch = trimmed.match(/^\s*(?:答案|参考答案|答)[:：]\s*(.+)$/)
       const explainMatch = trimmed.match(/^\s*(?:解析|解答)[:：]\s*(.+)$/)
       if (answerMatch) {
