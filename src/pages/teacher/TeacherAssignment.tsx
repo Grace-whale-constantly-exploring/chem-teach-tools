@@ -98,6 +98,7 @@ export default function TeacherAssignment() {
       participants: participantsByQuestion.get(question.id)?.size ?? 0,
     }
   })
+  const maxWrong = Math.max(1, ...perQuestion.map((item) => item.wrongStudents))
 
   const studentWrong = (name: string) => {
     const map = new Map<string, { questionId: string; count: number; lastInput: string }>()
@@ -174,6 +175,22 @@ export default function TeacherAssignment() {
       setMessage(err instanceof Error ? err.message : '导入失败')
     } finally {
       setBusy(false)
+    }
+  }
+
+  async function handleAnswerFile(event: React.ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0]
+    if (!file) return
+    setBusy(true)
+    try {
+      const extracted = await extractTextFromFile(file)
+      setAnswerText(extracted)
+      setMessage('已提取答案文本，点「回填答案」')
+    } catch (err) {
+      setMessage(err instanceof Error ? err.message : '文件解析失败')
+    } finally {
+      setBusy(false)
+      event.target.value = ''
     }
   }
 
@@ -293,24 +310,34 @@ export default function TeacherAssignment() {
         {questions.length === 0 ? (
           <p className="mt-2 text-sm text-slate-400">还没有题目</p>
         ) : (
-          <div className="mt-3 flex flex-col gap-3">
-            {perQuestion.map(({ question, wrongStudents, wrongCount, participants }) => {
-              const total = Math.max(1, participants)
-              return (
-                <div key={question.id}>
-                  <p className="text-sm text-slate-700">{question.content.slice(0, 40)}</p>
-                  <div className="mt-1 flex h-4 overflow-hidden rounded-full bg-slate-100">
+          <div className="mt-3 overflow-x-auto pb-1">
+            <div className="flex h-44 items-end gap-2">
+              {perQuestion.map(({ question, wrongStudents, wrongCount }, index) => {
+                const height = (wrongStudents / maxWrong) * 100
+                const typeLabel =
+                  question.type === 'choice'
+                    ? '选择'
+                    : question.type === 'judge'
+                      ? '判断'
+                      : '填空'
+                return (
+                  <div
+                    key={question.id}
+                    className="flex min-w-10 flex-1 flex-col items-center justify-end"
+                    title={`${typeLabel}第${index + 1}题 · 错过 ${wrongStudents} 人 · 共 ${wrongCount} 次`}
+                  >
+                    <span className="text-xs font-medium text-red-600">{wrongStudents}</span>
                     <div
-                      className="bg-red-400"
-                      style={{ width: `${(wrongStudents / total) * 100}%` }}
+                      className="w-6 rounded-t bg-red-400"
+                      style={{ height: `${height}%` }}
                     />
+                    <span className="mt-1 whitespace-nowrap text-[10px] text-slate-400">
+                      第{index + 1}题
+                    </span>
                   </div>
-                  <p className="mt-1 text-xs text-slate-400">
-                    ❌ {wrongStudents} 人错过 · 共 {wrongCount} 次 · 参与 {participants} 人
-                  </p>
-                </div>
-              )
-            })}
+                )
+              })}
+            </div>
           </div>
         )}
       </section>
@@ -440,6 +467,10 @@ export default function TeacherAssignment() {
         <p className="mt-1 text-xs text-slate-400">
           题目和答案可以来自不同 Word：先导入题目，再把答案贴进来，按题号回填。
         </p>
+        <label className="mt-2 inline-block cursor-pointer rounded-lg border border-teal-600 px-4 py-2 text-sm text-teal-700">
+          上传答案 Word / PDF
+          <input type="file" accept=".docx,.pdf" onChange={handleAnswerFile} className="hidden" />
+        </label>
         <textarea
           value={answerText}
           onChange={(event) => setAnswerText(event.target.value)}
