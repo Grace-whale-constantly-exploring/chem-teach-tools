@@ -44,9 +44,12 @@ export default function Quiz() {
 
   function collectInput(question: Question): string {
     if (question.type !== 'fill') return inputs[question.id] ?? ''
-    const blankCount = (question.content.match(/_{2,}/g) ?? []).length || 1
-    if (blankCount <= 1) return inputs[question.id] ?? ''
-    return Array.from({ length: blankCount }, (_, index) => inputs[`${question.id}:${index}`] ?? '').join('|')
+    const pieces = question.content.split(/(_{2,})/)
+    const blanks = pieces
+      .map((piece, index) => (/^_{2,}$/.test(piece) ? index : -1))
+      .filter((index) => index >= 0)
+    if (!blanks.length) return inputs[question.id] ?? ''
+    return blanks.map((index) => inputs[`${question.id}:${index}`] ?? '').join('|')
   }
 
   async function submit(force = false) {
@@ -170,99 +173,102 @@ export default function Quiz() {
       </div>
 
       <div className="max-w-md mx-auto mt-4 flex flex-col gap-4">
-        {questions.map((question, index) => (
-          <div key={question.id} className="rounded-2xl bg-white p-4 shadow">
-            <p className="text-xs text-slate-400">
-              第 {index + 1} 题 · 难度{question.difficulty}
-            </p>
-            <p className="mt-2 whitespace-pre-wrap text-slate-800">
-              <ChemText text={question.content} />
-            </p>
+        {questions.map((question, index) => {
+          const blankCount = (question.content.match(/_{2,}/g) ?? []).length
+          return (
+            <div key={question.id} className="rounded-2xl bg-white p-4 shadow">
+              <p className="text-xs text-slate-400">
+                第 {index + 1} 题 · 难度{question.difficulty}
+              </p>
 
-            {question.type === 'choice' ? (
-              <div className="mt-3 flex flex-col gap-2">
-                {(question.options ?? []).map((option) => {
-                  const letter = option.trim().charAt(0).toUpperCase()
-                  return (
+              {question.type === 'fill' ? (
+                <div className="mt-2 whitespace-pre-wrap break-words leading-loose text-slate-800">
+                  {blankCount > 0 ? (
+                    question.content.split(/(_{2,})/).map((part, partIndex) =>
+                      /^_{2,}$/.test(part) ? (
+                        <input
+                          key={partIndex}
+                          value={inputs[`${question.id}:${partIndex}`] ?? ''}
+                          onChange={(event) =>
+                            setInputs((value) => ({
+                              ...value,
+                              [`${question.id}:${partIndex}`]: event.target.value,
+                            }))
+                          }
+                          className="mx-1 inline-block w-24 rounded border border-slate-300 bg-slate-50 px-2 py-0.5 text-base outline-none focus:border-teal-500"
+                        />
+                      ) : (
+                        <ChemText key={partIndex} text={part} />
+                      ),
+                    )
+                  ) : (
+                    <>
+                      <ChemText text={question.content} />
+                      <input
+                        value={inputs[question.id] ?? ''}
+                        onChange={(event) =>
+                          setInputs((value) => ({
+                            ...value,
+                            [question.id]: event.target.value,
+                          }))
+                        }
+                        placeholder="输入答案"
+                        className="mt-2 w-full rounded-lg border border-slate-300 px-3 py-2 text-base outline-none focus:border-teal-500"
+                      />
+                    </>
+                  )}
+                </div>
+              ) : (
+                <p className="mt-2 whitespace-pre-wrap break-words text-slate-800">
+                  <ChemText text={question.content} />
+                </p>
+              )}
+
+              {question.type === 'choice' && (
+                <div className="mt-3 flex flex-col gap-2">
+                  {(question.options ?? []).map((option) => {
+                    const letter = option.trim().charAt(0).toUpperCase()
+                    return (
+                      <button
+                        key={option}
+                        onClick={() =>
+                          setInputs((value) => ({ ...value, [question.id]: letter }))
+                        }
+                        className={`rounded-lg border px-3 py-2 text-left text-sm ${
+                          inputs[question.id] === letter
+                            ? 'border-teal-600 bg-teal-50 text-teal-700'
+                            : 'border-slate-300 text-slate-600'
+                        }`}
+                      >
+                        <ChemText text={option} />
+                      </button>
+                    )
+                  })}
+                </div>
+              )}
+
+              {question.type === 'judge' && (
+                <div className="mt-3 flex gap-3">
+                  {['对', '错'].map((option) => (
                     <button
                       key={option}
                       onClick={() =>
-                        setInputs((value) => ({ ...value, [question.id]: letter }))
+                        setInputs((value) => ({ ...value, [question.id]: option }))
                       }
-                      className={`rounded-lg border px-3 py-2 text-left text-sm ${
-                        inputs[question.id] === letter
+                      className={`flex-1 rounded-lg border py-2 text-base ${
+                        inputs[question.id] === option
                           ? 'border-teal-600 bg-teal-50 text-teal-700'
                           : 'border-slate-300 text-slate-600'
                       }`}
                     >
-                      <ChemText text={option} />
+                      {option}
                     </button>
-                  )
-                })}
-              </div>
-            ) : question.type === 'fill' ? (
-              (() => {
-                const blankCount = (question.content.match(/_{2,}/g) ?? []).length || 1
-                if (blankCount <= 1) {
-                  return (
-                    <input
-                      value={inputs[question.id] ?? ''}
-                      onChange={(event) =>
-                        setInputs((value) => ({
-                          ...value,
-                          [question.id]: event.target.value,
-                        }))
-                      }
-                      placeholder="输入答案"
-                      className="mt-3 w-full rounded-lg border border-slate-300 px-3 py-2 text-base outline-none focus:border-teal-500"
-                    />
-                  )
-                }
-                return (
-                  <div className="mt-3 flex flex-col gap-2">
-                    {Array.from({ length: blankCount }, (_, index) => (
-                      <div key={index} className="flex items-center gap-2">
-                        <span className="w-10 text-xs text-slate-400">空 {index + 1}</span>
-                        <input
-                          value={inputs[`${question.id}:${index}`] ?? ''}
-                          onChange={(event) =>
-                            setInputs((value) => ({
-                              ...value,
-                              [`${question.id}:${index}`]: event.target.value,
-                            }))
-                          }
-                          placeholder={`第 ${index + 1} 空`}
-                          className="flex-1 rounded-lg border border-slate-300 px-3 py-2 text-base outline-none focus:border-teal-500"
-                        />
-                      </div>
-                    ))}
-                  </div>
-                )
-              })()
-            ) : (
-              <div className="mt-3 flex gap-3">
-                {['对', '错'].map((option) => (
-                  <button
-                    key={option}
-                    onClick={() =>
-                      setInputs((value) => ({
-                        ...value,
-                        [question.id]: option,
-                      }))
-                    }
-                    className={`flex-1 rounded-lg border py-2 text-base ${
-                      inputs[question.id] === option
-                        ? 'border-teal-600 bg-teal-50 text-teal-700'
-                        : 'border-slate-300 text-slate-600'
-                    }`}
-                  >
-                    {option}
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
-        ))}
+                  ))}
+                </div>
+              )}
+            </div>
+          )
+        })}
       </div>
 
       <div className="max-w-md mx-auto mt-5 pb-8">
