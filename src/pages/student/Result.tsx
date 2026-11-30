@@ -1,4 +1,5 @@
 import { useNavigate } from 'react-router-dom'
+import { ChemText } from '../../components/ChemText'
 import type { Question, QuizAnswer } from '../../types'
 
 interface ResultData {
@@ -61,12 +62,14 @@ export default function Result() {
               }`}
             >
               <p className="text-sm text-slate-400">第 {index + 1} 题</p>
-              <p className="mt-1 text-slate-800">{question.content}</p>
+              <p className="mt-1 text-slate-800">
+                <ChemText text={question.content} />
+              </p>
               <p className="mt-2 text-sm text-slate-600">
                 你的答案：{answer.input || '（空）'}
               </p>
               <p className="text-sm text-slate-600">
-                正确答案：{question.answers.join(' / ')}
+                正确答案：<ChemText text={question.answers.join(' / ')} />
               </p>
               {question.explanation && (
                 <p className="mt-2 text-sm text-slate-500">

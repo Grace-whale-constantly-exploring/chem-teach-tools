@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { isCorrect } from '../../lib/grading'
 import { store } from '../../lib/store'
+import { ChemText } from '../../components/ChemText'
 import type { Assignment, Question } from '../../types'
 
 export default function Quiz() {
@@ -164,7 +165,9 @@ export default function Quiz() {
             <p className="text-xs text-slate-400">
               第 {index + 1} 题 · 难度{question.difficulty}
             </p>
-            <p className="mt-2 text-slate-800">{question.content}</p>
+            <p className="mt-2 text-slate-800">
+              <ChemText text={question.content} />
+            </p>
 
             {question.type === 'choice' ? (
               <div className="mt-3 flex flex-col gap-2">
@@ -182,7 +185,7 @@ export default function Quiz() {
                           : 'border-slate-300 text-slate-600'
                       }`}
                     >
-                      {option}
+                      <ChemText text={option} />
                     </button>
                   )
                 })}

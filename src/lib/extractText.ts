@@ -15,7 +15,14 @@ function parseEqField(code: string): string {
   text = text.replace(/,/g, ' ')
   // 连续重复字符去重：===== → =
   text = text.replace(/(.)\1+/g, '$1')
-  return text.trim()
+  text = text.trim()
+  // 等号 + 反应条件 → =（条件）
+  const equals = text.match(/^=+/)
+  if (equals) {
+    const rest = text.slice(equals[0].length).trim()
+    return rest ? `=（${rest}）` : '='
+  }
+  return text
 }
 
 /**
