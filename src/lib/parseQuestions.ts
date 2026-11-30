@@ -14,9 +14,10 @@ function stripNumber(line: string): string {
   return line.replace(/^\s*\d+\s*[.、．)）]\s*/, '').trim()
 }
 
-const OPTION_START = /^[A-D][.、．)）]/
-const OPTION_SPLIT = /(?=[A-D][.、．)）])/
-const QUESTION_START = /^\s*\d+\s*[.、．)）]/
+const LETTERS = 'A-DＡ-Ｄ'
+const OPTION_START = new RegExp(`^(?:[${LETTERS}][.、．)）]|[（(][${LETTERS}][)）])`)
+const OPTION_SPLIT = new RegExp(`(?=(?:[${LETTERS}][.、．)）]|[（(][${LETTERS}][)）]))`)
+const QUESTION_START = /^\s*(?:[★☆◆■●※])?\s*\d+\s*[.、．)）]/
 const TABLE_LIKE = /\|/
 
 /**
