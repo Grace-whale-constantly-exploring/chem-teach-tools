@@ -5,7 +5,21 @@ import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url'
 GlobalWorkerOptions.workerSrc = workerUrl
 
 /**
- * 直接解析 docx 的 word/document.xml，保留公式对象（OMML）里的文字。
+ * Word 的 EQ 域代码（如 `eq \o(=====,\s\up7(点燃))`）承载了等号、上标条件。
+ * 把它转成可读文本：`=====` → `=`，上标文字保留。
+ */
+function parseEqField(code: string): string {
+  let text = code.replace(/^\s*eq\s+/i, '')
+  text = text.replace(/\\[a-zA-Z]+\d*/g, '')
+  text = text.replace(/[()]/g, '')
+  text = text.replace(/,/g, ' ')
+  // 连续重复字符去重：===== → =
+  text = text.replace(/(.)\1+/g, '$1')
+  return text.trim()
+}
+
+/**
+ * 直接解析 docx 的 word/document.xml，保留公式与域代码里的文字。
  * mammoth 只提普通文字，会把化学方程式里的等号/箭头/条件丢掉。
  */
 function parseDocxXml(xmlText: string): string {
@@ -16,8 +30,24 @@ function parseDocxXml(xmlText: string): string {
   )
   const lines = paragraphs.map((paragraph) => {
     const parts: string[] = []
+    let fieldCode: string | null = null
     for (const element of Array.from(paragraph.getElementsByTagName('*'))) {
-      if (element.localName === 't') {
+      if (element.localName === 'fldChar') {
+        const type =
+          element.getAttribute('w:fldCharType') ??
+          element.getAttributeNS(
+            'http://schemas.openxmlformats.org/wordprocessingml/2006/main',
+            'fldCharType',
+          ) ??
+          element.getAttribute('fldCharType')
+        if (type === 'begin') fieldCode = ''
+        else if (type === 'end') {
+          if (fieldCode) parts.push(parseEqField(fieldCode))
+          fieldCode = null
+        }
+      } else if (element.localName === 'instrText') {
+        if (fieldCode !== null) fieldCode += element.textContent ?? ''
+      } else if (element.localName === 't') {
         const namespace = element.namespaceURI ?? ''
         if (namespace.includes('wordprocessingml') || namespace.includes('math')) {
           parts.push(element.textContent ?? '')
