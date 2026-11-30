@@ -161,6 +161,7 @@ export default function TeacherAssignment() {
           difficulty: item.difficulty,
           type: item.type,
           content: item.content,
+          options: item.options,
           answers: item.answers,
           explanation: item.explanation,
         })
@@ -391,7 +392,14 @@ export default function TeacherAssignment() {
             {parsed.map((item, index) => (
               <div key={index} className="rounded-lg border border-slate-200 p-2 text-sm">
                 <div className="flex items-start justify-between">
-                  <span className="text-xs text-slate-400">第 {index + 1} 题</span>
+                  <span className="text-xs text-slate-400">
+                    第 {index + 1} 题 ·{' '}
+                    {item.type === 'choice'
+                      ? `选择（${item.options?.length ?? 0} 选项）`
+                      : item.type === 'judge'
+                        ? '判断'
+                        : '填空'}
+                  </span>
                   <button onClick={() => removeItem(index)} className="text-red-500">
                     删除
                   </button>
