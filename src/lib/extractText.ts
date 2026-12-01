@@ -4,19 +4,20 @@ import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url'
 
 GlobalWorkerOptions.workerSrc = workerUrl
 
-/**
- * Word 的 EQ 域代码（如 `eq \o(=====,\s\up7(点燃))`）承载了等号、上标条件。
- * 把它转成可读文本：`=====` → `=`，上标文字保留。
- */
+export interface ExtractedFile {
+  text: string
+  images: Record<string, string>
+}
+
+const REL_NS = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships'
+
 function parseEqField(code: string): string {
   let text = code.replace(/^\s*eq\s+/i, '')
   text = text.replace(/\\[a-zA-Z]+\d*/g, '')
   text = text.replace(/[()]/g, '')
   text = text.replace(/,/g, ' ')
-  // 只把连续等号收成一个（===== → =），不能碰数字（300℃ 不能被去重成 30℃）。
   text = text.replace(/=+/g, '=')
   text = text.trim()
-  // 等号 + 反应条件 → =（条件）
   const equals = text.match(/^=+/)
   if (equals) {
     const rest = text.slice(equals[0].length).trim()
@@ -25,16 +26,32 @@ function parseEqField(code: string): string {
   return text
 }
 
-/**
- * 直接解析 docx 的 word/document.xml，保留公式与域代码里的文字。
- * mammoth 只提普通文字，会把化学方程式里的等号/箭头/条件丢掉。
- */
-function parseDocxXml(xmlText: string): string {
+async function extractDocx(file: File): Promise<ExtractedFile> {
+  const zip = await JSZip.loadAsync(await file.arrayBuffer())
+  const documentEntry = zip.file('word/document.xml')
+  if (!documentEntry) throw new Error('不是有效的 .docx 文件')
+  const xmlText = await documentEntry.async('string')
+  const relsText = (await zip.file('word/_rels/document.xml.rels')?.async('string')) ?? ''
+
+  const rels = new Map<string, string>()
+  const relsDoc = new DOMParser().parseFromString(relsText, 'application/xml')
+  for (const rel of Array.from(relsDoc.getElementsByTagName('*'))) {
+    if (rel.localName === 'Relationship') {
+      const id = rel.getAttribute('Id') ?? ''
+      const target = rel.getAttribute('Target') ?? ''
+      if (id && target) rels.set(id, target)
+    }
+  }
+
   const parser = new DOMParser()
   const xml = parser.parseFromString(xmlText, 'application/xml')
   const paragraphs = Array.from(xml.getElementsByTagName('*')).filter(
     (element) => element.localName === 'p',
   )
+  const images: Record<string, string> = {}
+  const pending: Array<{ rid: string; label: string }> = []
+  let imageIndex = 0
+
   const lines = paragraphs.map((paragraph) => {
     const parts: string[] = []
     let fieldCode: string | null = null
@@ -63,22 +80,38 @@ function parseDocxXml(xmlText: string): string {
         parts.push('\n')
       } else if (element.localName === 'tab') {
         parts.push('\t')
+      } else if (element.localName === 'blip') {
+        const rid =
+          element.getAttributeNS(REL_NS, 'embed') ??
+          element.getAttribute('r:embed') ??
+          ''
+        if (rid) {
+          imageIndex += 1
+          const label = `图${imageIndex}`
+          parts.push(`[[${label}]]`)
+          pending.push({ rid, label })
+        }
       }
     }
     return parts.join('')
   })
-  return lines.join('\n')
+
+  for (const { rid, label } of pending) {
+    const target = rels.get(rid)
+    if (!target) continue
+    const path = target.startsWith('/') ? target.slice(1) : `word/${target}`
+    const entry = zip.file(path)
+    if (!entry) continue
+    const base64 = await entry.async('base64')
+    const ext = (path.split('.').pop() ?? 'png').toLowerCase()
+    const mime = ext === 'jpg' ? 'jpeg' : ext
+    images[label] = `data:image/${mime};base64,${base64}`
+  }
+
+  return { text: lines.join('\n'), images }
 }
 
-export async function extractDocxText(file: File): Promise<string> {
-  const zip = await JSZip.loadAsync(await file.arrayBuffer())
-  const entry = zip.file('word/document.xml')
-  if (!entry) throw new Error('不是有效的 .docx 文件')
-  const xmlText = await entry.async('string')
-  return parseDocxXml(xmlText)
-}
-
-export async function extractPdfText(file: File): Promise<string> {
+async function extractPdf(file: File): Promise<ExtractedFile> {
   const data = await file.arrayBuffer()
   const pdf = await getDocument({ data }).promise
   const pages: string[] = []
@@ -91,13 +124,13 @@ export async function extractPdfText(file: File): Promise<string> {
         .join(' '),
     )
   }
-  return pages.join('\n')
+  return { text: pages.join('\n'), images: {} }
 }
 
-export async function extractTextFromFile(file: File): Promise<string> {
+export async function extractFile(file: File): Promise<ExtractedFile> {
   const name = file.name.toLowerCase()
-  if (name.endsWith('.docx')) return extractDocxText(file)
-  if (name.endsWith('.pdf')) return extractPdfText(file)
+  if (name.endsWith('.docx')) return extractDocx(file)
+  if (name.endsWith('.pdf')) return extractPdf(file)
   if (name.endsWith('.doc')) {
     throw new Error('旧版 .doc 不支持，请在 Word 里另存为 .docx')
   }

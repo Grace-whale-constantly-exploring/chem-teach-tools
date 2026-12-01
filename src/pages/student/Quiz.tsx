@@ -3,6 +3,7 @@ import { useNavigate, useParams } from 'react-router-dom'
 import { isCorrect } from '../../lib/grading'
 import { store } from '../../lib/store'
 import { ChemText } from '../../components/ChemText'
+import { QuestionContent } from '../../components/QuestionContent'
 import type { Assignment, Question } from '../../types'
 
 export default function Quiz() {
@@ -220,7 +221,7 @@ export default function Quiz() {
                 </div>
               ) : (
                 <p className="mt-2 whitespace-pre-wrap break-words text-slate-800">
-                  <ChemText text={question.content} />
+                  <QuestionContent content={question.content} images={question.images} />
                 </p>
               )}
 

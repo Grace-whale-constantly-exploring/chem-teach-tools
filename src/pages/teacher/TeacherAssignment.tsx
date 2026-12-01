@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { parsePastedQuestions, type ParsedQuestion } from '../../lib/parseQuestions'
-import { extractTextFromFile } from '../../lib/extractText'
+import { extractFile } from '../../lib/extractText'
 import { parseAnswers } from '../../lib/parseAnswers'
 import { store } from '../../lib/store'
 import type {
@@ -31,6 +31,7 @@ export default function TeacherAssignment() {
   const [parsed, setParsed] = useState<ParsedQuestion[]>([])
   const [message, setMessage] = useState('')
   const [answerText, setAnswerText] = useState('')
+  const [importedImages, setImportedImages] = useState<Record<string, string>>({})
   const [busy, setBusy] = useState(false)
   const [expanded, setExpanded] = useState<string | null>(null)
 
@@ -124,10 +125,15 @@ export default function TeacherAssignment() {
     if (!file) return
     setBusy(true)
     try {
-      const extracted = await extractTextFromFile(file)
-      setText(extracted)
+      const { text, images } = await extractFile(file)
+      setText(text)
+      setImportedImages(images)
       setParsed([])
-      setMessage('已提取文本，点「识别题目」切分')
+      setMessage(
+        images && Object.keys(images).length
+          ? `已提取文本和 ${Object.keys(images).length} 张图，点「识别题目」切分`
+          : '已提取文本，点「识别题目」切分',
+      )
     } catch (err) {
       setMessage(err instanceof Error ? err.message : '文件解析失败')
     } finally {
@@ -155,6 +161,10 @@ export default function TeacherAssignment() {
     setBusy(true)
     try {
       for (const item of parsed) {
+        const usedImages: Record<string, string> = {}
+        for (const [label, data] of Object.entries(importedImages)) {
+          if (item.content.includes(`[[${label}]]`)) usedImages[label] = data
+        }
         await store.addQuestion({
           classCode: code,
           assignmentId: id,
@@ -163,6 +173,7 @@ export default function TeacherAssignment() {
           type: item.type,
           content: item.content,
           options: item.options,
+          images: Object.keys(usedImages).length ? usedImages : undefined,
           answers: item.answers,
           explanation: item.explanation,
         })
@@ -183,8 +194,8 @@ export default function TeacherAssignment() {
     if (!file) return
     setBusy(true)
     try {
-      const extracted = await extractTextFromFile(file)
-      setAnswerText(extracted)
+      const { text } = await extractFile(file)
+      setAnswerText(text)
       setMessage('已提取答案文本，点「回填答案」')
     } catch (err) {
       setMessage(err instanceof Error ? err.message : '文件解析失败')
