@@ -76,6 +76,7 @@ interface QuestionRow {
   content: string
   options: string[] | null
   images: Record<string, string> | null
+  tables: Record<string, string> | null
   answers: string[]
   explanation: string | null
 }
@@ -113,6 +114,7 @@ function toQuestion(row: QuestionRow): Question {
     content: row.content,
     options: row.options ?? undefined,
     images: row.images ?? undefined,
+    tables: row.tables ?? undefined,
     answers: row.answers ?? [],
     explanation: row.explanation ?? undefined,
   }
@@ -282,6 +284,7 @@ export const store = {
         content: input.content,
         options: input.options ?? null,
         images: input.images ?? null,
+        tables: input.tables ?? null,
         answers: input.answers,
         explanation: input.explanation ?? null,
       })

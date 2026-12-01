@@ -7,9 +7,11 @@ GlobalWorkerOptions.workerSrc = workerUrl
 export interface ExtractedFile {
   text: string
   images: Record<string, string>
+  tables: Record<string, string>
 }
 
 const REL_NS = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships'
+const WORD_NS = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main'
 
 function parseEqField(code: string): string {
   let text = code.replace(/^\s*eq\s+/i, '')
@@ -24,6 +26,39 @@ function parseEqField(code: string): string {
     return rest ? `=（${rest}）` : '='
   }
   return text
+}
+
+function textOf(element: Element): string {
+  const parts: string[] = []
+  for (const node of Array.from(element.getElementsByTagName('*'))) {
+    if (node.localName === 't') {
+      const namespace = node.namespaceURI ?? ''
+      if (namespace.includes('wordprocessingml') || namespace.includes('math')) {
+        parts.push(node.textContent ?? '')
+      }
+    } else if (node.localName === 'br') {
+      parts.push(' ')
+    }
+  }
+  return parts.join('').trim()
+}
+
+function tableToHtml(table: Element): string {
+  const rows = Array.from(table.getElementsByTagName('*')).filter(
+    (element) => element.localName === 'tr',
+  )
+  const htmlRows = rows
+    .map((row) => {
+      const cells = Array.from(row.getElementsByTagName('*')).filter(
+        (element) => element.localName === 'tc',
+      )
+      const htmlCells = cells
+        .map((cell) => `<td>${textOf(cell).replace(/&/g, '&amp;').replace(/</g, '&lt;')}</td>`)
+        .join('')
+      return `<tr>${htmlCells}</tr>`
+    })
+    .join('')
+  return `<table class="my-2 w-full border-collapse text-sm">${htmlRows}</table>`
 }
 
 async function extractDocx(file: File): Promise<ExtractedFile> {
@@ -45,24 +80,35 @@ async function extractDocx(file: File): Promise<ExtractedFile> {
 
   const parser = new DOMParser()
   const xml = parser.parseFromString(xmlText, 'application/xml')
-  const paragraphs = Array.from(xml.getElementsByTagName('*')).filter(
-    (element) => element.localName === 'p',
+  const body = Array.from(xml.getElementsByTagName('*')).find(
+    (element) => element.localName === 'body',
   )
+  const blocks = Array.from(body?.children ?? []).filter(
+    (element) => element.localName === 'p' || element.localName === 'tbl',
+  )
+
   const images: Record<string, string> = {}
+  const tables: Record<string, string> = {}
   const pending: Array<{ rid: string; label: string }> = []
   let imageIndex = 0
+  let tableIndex = 0
+  const lines: string[] = []
 
-  const lines = paragraphs.map((paragraph) => {
+  for (const block of blocks) {
+    if (block.localName === 'tbl') {
+      tableIndex += 1
+      const label = `表${tableIndex}`
+      tables[label] = tableToHtml(block)
+      lines.push(`[[${label}]]`)
+      continue
+    }
     const parts: string[] = []
     let fieldCode: string | null = null
-    for (const element of Array.from(paragraph.getElementsByTagName('*'))) {
+    for (const element of Array.from(block.getElementsByTagName('*'))) {
       if (element.localName === 'fldChar') {
         const type =
           element.getAttribute('w:fldCharType') ??
-          element.getAttributeNS(
-            'http://schemas.openxmlformats.org/wordprocessingml/2006/main',
-            'fldCharType',
-          ) ??
+          element.getAttributeNS(WORD_NS, 'fldCharType') ??
           element.getAttribute('fldCharType')
         if (type === 'begin') fieldCode = ''
         else if (type === 'end') {
@@ -81,10 +127,7 @@ async function extractDocx(file: File): Promise<ExtractedFile> {
       } else if (element.localName === 'tab') {
         parts.push('\t')
       } else if (element.localName === 'blip') {
-        const rid =
-          element.getAttributeNS(REL_NS, 'embed') ??
-          element.getAttribute('r:embed') ??
-          ''
+        const rid = element.getAttributeNS(REL_NS, 'embed') ?? element.getAttribute('r:embed') ?? ''
         if (rid) {
           imageIndex += 1
           const label = `图${imageIndex}`
@@ -93,8 +136,8 @@ async function extractDocx(file: File): Promise<ExtractedFile> {
         }
       }
     }
-    return parts.join('')
-  })
+    lines.push(parts.join(''))
+  }
 
   for (const { rid, label } of pending) {
     const target = rels.get(rid)
@@ -108,7 +151,7 @@ async function extractDocx(file: File): Promise<ExtractedFile> {
     images[label] = `data:image/${mime};base64,${base64}`
   }
 
-  return { text: lines.join('\n'), images }
+  return { text: lines.join('\n'), images, tables }
 }
 
 async function extractPdf(file: File): Promise<ExtractedFile> {
@@ -124,7 +167,7 @@ async function extractPdf(file: File): Promise<ExtractedFile> {
         .join(' '),
     )
   }
-  return { text: pages.join('\n'), images: {} }
+  return { text: pages.join('\n'), images: {}, tables: {} }
 }
 
 export async function extractFile(file: File): Promise<ExtractedFile> {

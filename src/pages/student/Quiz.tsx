@@ -221,7 +221,7 @@ export default function Quiz() {
                 </div>
               ) : (
                 <p className="mt-2 whitespace-pre-wrap break-words text-slate-800">
-                  <QuestionContent content={question.content} images={question.images} />
+                  <QuestionContent content={question.content} images={question.images} tables={question.tables} />
                 </p>
               )}
 

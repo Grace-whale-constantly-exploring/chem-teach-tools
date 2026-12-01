@@ -32,6 +32,7 @@ export default function TeacherAssignment() {
   const [message, setMessage] = useState('')
   const [answerText, setAnswerText] = useState('')
   const [importedImages, setImportedImages] = useState<Record<string, string>>({})
+  const [importedTables, setImportedTables] = useState<Record<string, string>>({})
   const [busy, setBusy] = useState(false)
   const [expanded, setExpanded] = useState<string | null>(null)
 
@@ -125,14 +126,15 @@ export default function TeacherAssignment() {
     if (!file) return
     setBusy(true)
     try {
-      const { text, images } = await extractFile(file)
+      const { text, images, tables } = await extractFile(file)
       setText(text)
       setImportedImages(images)
+      setImportedTables(tables)
       setParsed([])
       setMessage(
-        images && Object.keys(images).length
-          ? `已提取文本和 ${Object.keys(images).length} 张图，点「识别题目」切分`
-          : '已提取文本，点「识别题目」切分',
+        `已提取文本${images && Object.keys(images).length ? `、${Object.keys(images).length} 张图` : ''}${
+          tables && Object.keys(tables).length ? `、${Object.keys(tables).length} 个表格` : ''
+        }，点「识别题目」切分`,
       )
     } catch (err) {
       setMessage(err instanceof Error ? err.message : '文件解析失败')
@@ -165,6 +167,10 @@ export default function TeacherAssignment() {
         for (const [label, data] of Object.entries(importedImages)) {
           if (item.content.includes(`[[${label}]]`)) usedImages[label] = data
         }
+        const usedTables: Record<string, string> = {}
+        for (const [label, html] of Object.entries(importedTables)) {
+          if (item.content.includes(`[[${label}]]`)) usedTables[label] = html
+        }
         await store.addQuestion({
           classCode: code,
           assignmentId: id,
@@ -174,6 +180,7 @@ export default function TeacherAssignment() {
           content: item.content,
           options: item.options,
           images: Object.keys(usedImages).length ? usedImages : undefined,
+          tables: Object.keys(usedTables).length ? usedTables : undefined,
           answers: item.answers,
           explanation: item.explanation,
         })

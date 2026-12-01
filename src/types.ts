@@ -27,6 +27,7 @@ export interface Question {
   content: string
   options?: string[]
   images?: Record<string, string>
+  tables?: Record<string, string>
   answers: string[]
   explanation?: string
 }
