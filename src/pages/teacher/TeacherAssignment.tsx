@@ -154,6 +154,25 @@ export default function TeacherAssignment() {
     setParsed((items) => items.map((item, i) => (i === index ? { ...item, ...patch } : item)))
   }
 
+  function imagesOf(content: string): string[] {
+    return Array.from(content.matchAll(/\[\[([^\]]+)\]\]/g)).map((match) => match[1])
+  }
+
+  function moveImage(fromIndex: number, toIndex: number, label: string) {
+    if (fromIndex === toIndex) return
+    setParsed((items) =>
+      items.map((item, index) => {
+        if (index === fromIndex) {
+          return { ...item, content: item.content.replace(`[[${label}]]`, '').trim() }
+        }
+        if (index === toIndex) {
+          return { ...item, content: `${item.content}\n[[${label}]]`.trim() }
+        }
+        return item
+      }),
+    )
+  }
+
   function removeItem(index: number) {
     setParsed((items) => items.filter((_, i) => i !== index))
   }
@@ -435,7 +454,16 @@ export default function TeacherAssignment() {
         {parsed.length > 0 && (
           <div className="mt-4 flex flex-col gap-2">
             {parsed.map((item, index) => (
-              <div key={index} className="rounded-lg border border-slate-200 p-2 text-sm">
+              <div
+                key={index}
+                onDragOver={(event) => event.preventDefault()}
+                onDrop={(event) => {
+                  const raw = event.dataTransfer.getData('text/plain')
+                  const [fromIndex, label] = raw.split('|')
+                  if (fromIndex && label) moveImage(Number(fromIndex), index, label)
+                }}
+                className="rounded-lg border border-slate-200 p-2 text-sm"
+              >
                 <div className="flex items-start justify-between">
                   <span className="text-xs text-slate-400">
                     第 {index + 1} 题 ·{' '}
@@ -455,6 +483,31 @@ export default function TeacherAssignment() {
                   rows={2}
                   className="mt-1 w-full rounded border border-slate-200 px-2 py-1"
                 />
+                {imagesOf(item.content).length > 0 && (
+                  <div className="mt-2 flex flex-wrap items-center gap-2">
+                    {imagesOf(item.content).map((label) => (
+                      <div
+                        key={label}
+                        draggable
+                        onDragStart={(event) => {
+                          event.dataTransfer.setData('text/plain', `${index}|${label}`)
+                        }}
+                        className="cursor-grab rounded border border-slate-200 p-1"
+                        title={`拖动到其他题，移动 ${label}`}
+                      >
+                        {importedImages[label] ? (
+                          <img
+                            src={importedImages[label]}
+                            alt={label}
+                            className="h-16 rounded"
+                          />
+                        ) : (
+                          <span className="text-xs text-slate-400">{label}</span>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                )}
                 <input
                   value={item.answers.join(' / ')}
                   onChange={(event) =>
