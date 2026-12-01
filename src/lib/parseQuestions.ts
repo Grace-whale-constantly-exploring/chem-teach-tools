@@ -50,7 +50,12 @@ function splitInlineOptions(text: string): { content: string; options: string[] 
   return { content: text, options: [] }
 }
 
-export function parsePastedQuestions(text: string): ParsedQuestion[] {
+export function parsePastedQuestions(input: string): ParsedQuestion[] {
+  // ★11. 这类特殊符号题号前面强制换行，避免和上一题的选项粘在一起。
+  const text = input.replace(
+    /([^\n])\s*([★☆◆■●※]\s*\d+\s*[.、．)）])/g,
+    '$1\n$2',
+  )
   const lines = text.split(/\r?\n/)
   const blocks: string[][] = []
   let current: string[] = []
@@ -80,22 +85,26 @@ export function parsePastedQuestions(text: string): ParsedQuestion[] {
 
     for (const line of nonEmpty) {
       const trimmed = line.trim()
-      if (TABLE_LIKE.test(trimmed)) continue
-      if (/^\d+(\.\d+)?$/.test(trimmed)) continue
+      // 行首的图片标记归到题干，不参与选题判断（避免 [[图1]]A. 把 A 选项吞掉）。
+      const imagePrefix = trimmed.match(/^((?:\[\[[^\]]+\]\])+)/)?.[1] ?? ''
+      const cleaned = trimmed.slice(imagePrefix.length)
+      if (imagePrefix) contentLines.push(imagePrefix)
+      if (TABLE_LIKE.test(cleaned)) continue
+      if (/^\d+(\.\d+)?$/.test(cleaned)) continue
       // Word 表格被 mammoth 拆成单个单元格（X / Y / 0.160 这类），跳过。
-      if (/^[A-Za-z]{1,2}$/.test(trimmed)) continue
-      if (/^[+\-−]\d/.test(trimmed)) continue
-      if (/^(元素符号|原子半径|主要化合价|原子序数|化合价)/.test(trimmed)) continue
-      const answerMatch = trimmed.match(/^\s*(?:答案|参考答案|答)[:：]\s*(.+)$/)
-      const explainMatch = trimmed.match(/^\s*(?:解析|解答)[:：]\s*(.+)$/)
+      if (/^[A-Za-z]{1,2}$/.test(cleaned)) continue
+      if (/^[+\-−]\d/.test(cleaned)) continue
+      if (/^(元素符号|原子半径|主要化合价|原子序数|化合价)/.test(cleaned)) continue
+      const answerMatch = cleaned.match(/^\s*(?:答案|参考答案|答)[:：]\s*(.+)$/)
+      const explainMatch = cleaned.match(/^\s*(?:解析|解答)[:：]\s*(.+)$/)
       if (answerMatch) {
         answer = answerMatch[1].trim()
       } else if (explainMatch) {
         explanation = explainMatch[1].trim()
-      } else if (OPTION_START.test(trimmed)) {
-        optionLines.push(trimmed)
+      } else if (OPTION_START.test(cleaned)) {
+        optionLines.push(cleaned)
       } else if (!answer) {
-        contentLines.push(line)
+        contentLines.push(cleaned)
       }
     }
 
