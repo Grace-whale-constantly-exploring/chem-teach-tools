@@ -45,7 +45,7 @@ export default function Quiz() {
 
   function collectInput(question: Question): string {
     if (question.type !== 'fill') return inputs[question.id] ?? ''
-    const pieces = question.content.split(/(_{2,})/)
+    const pieces = question.content.split(/(_{2,}|\[\[[^\]]+\]\])/)
     const blanks = pieces
       .map((piece, index) => (/^_{2,}$/.test(piece) ? index : -1))
       .filter((index) => index >= 0)
@@ -185,23 +185,35 @@ export default function Quiz() {
               {question.type === 'fill' ? (
                 <div className="mt-2 whitespace-pre-wrap break-words leading-loose text-slate-800">
                   {blankCount > 0 ? (
-                    question.content.split(/(_{2,})/).map((part, partIndex) =>
-                      /^_{2,}$/.test(part) ? (
-                        <input
-                          key={partIndex}
-                          value={inputs[`${question.id}:${partIndex}`] ?? ''}
-                          onChange={(event) =>
-                            setInputs((value) => ({
-                              ...value,
-                              [`${question.id}:${partIndex}`]: event.target.value,
-                            }))
-                          }
-                          className="mx-1 inline-block w-24 rounded border border-slate-300 bg-slate-50 px-2 py-0.5 text-base outline-none focus:border-teal-500"
-                        />
-                      ) : (
-                        <ChemText key={partIndex} text={part} />
-                      ),
-                    )
+                    question.content.split(/(_{2,}|\[\[[^\]]+\]\])/).map((part, partIndex) => {
+                      if (/^_{2,}$/.test(part)) {
+                        return (
+                          <input
+                            key={partIndex}
+                            value={inputs[`${question.id}:${partIndex}`] ?? ''}
+                            onChange={(event) =>
+                              setInputs((value) => ({
+                                ...value,
+                                [`${question.id}:${partIndex}`]: event.target.value,
+                              }))
+                            }
+                            className="mx-1 inline-block w-24 rounded border border-slate-300 bg-slate-50 px-2 py-0.5 text-base outline-none focus:border-teal-500"
+                          />
+                        )
+                      }
+                      const imageMatch = part.match(/^\[\[([^\]]+)\]\]$/)
+                      if (imageMatch && question.images?.[imageMatch[1]]) {
+                        return (
+                          <img
+                            key={partIndex}
+                            src={question.images[imageMatch[1]]}
+                            alt={imageMatch[1]}
+                            className="my-2 block max-h-64 max-w-full rounded border border-slate-200"
+                          />
+                        )
+                      }
+                      return <ChemText key={partIndex} text={part} />
+                    })
                   ) : (
                     <>
                       <ChemText text={question.content} />
