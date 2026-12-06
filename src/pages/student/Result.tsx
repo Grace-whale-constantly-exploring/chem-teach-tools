@@ -87,15 +87,19 @@ export default function Result() {
           const manual = question.answers.length === 0
           const graded = record?.graded ?? false
           const correct = record ? record.correct : answer.correct
+          const score = record?.score ?? answer.score ?? 0
+          const partial = !manual && !correct && score > 0
           return (
             <div
               key={answer.questionId}
               className={`rounded-2xl border p-4 ${
                 manual && !graded
                   ? 'border-amber-200 bg-amber-50'
-                  : correct
-                    ? 'border-teal-200 bg-teal-50'
-                    : 'border-red-200 bg-red-50'
+                  : partial
+                    ? 'border-amber-200 bg-amber-50'
+                    : correct
+                      ? 'border-teal-200 bg-teal-50'
+                      : 'border-red-200 bg-red-50'
               }`}
             >
               <p className="text-sm text-slate-400">第 {index + 1} 题</p>
@@ -107,15 +111,21 @@ export default function Result() {
               </p>
               {manual ? (
                 graded ? (
-                  <p className={`text-sm ${correct ? 'text-teal-600' : 'text-red-500'}`}>
-                    {correct ? '✓ 老师批改：对' : '✗ 老师批改：错'}
-                  </p>
+                  <p className="text-sm text-teal-600">老师批改：{score} 分</p>
                 ) : (
                   <p className="text-sm text-amber-600">待老师批改</p>
                 )
               ) : (
-                <p className={`text-sm ${correct ? 'text-teal-600' : 'text-red-500'}`}>
-                  {correct ? '✓ 正确' : '✗ 错误'}
+                <p
+                  className={`text-sm ${
+                    partial ? 'text-amber-600' : correct ? 'text-teal-600' : 'text-red-500'
+                  }`}
+                >
+                  {partial
+                    ? `部分正确（${score} 分）`
+                    : correct
+                      ? `✓ 正确（${score} 分）`
+                      : '✗ 错误（0 分）'}
                 </p>
               )}
             </div>

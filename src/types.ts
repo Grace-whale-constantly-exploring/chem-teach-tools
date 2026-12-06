@@ -73,4 +73,5 @@ export interface QuizAnswer {
   questionId: string
   input: string
   correct: boolean
+  score?: number
 }
