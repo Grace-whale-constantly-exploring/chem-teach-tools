@@ -445,6 +445,14 @@ export default function TeacherAssignment() {
               const isDone = completedNames.has(student.name)
               const answers = studentAnswers(student.name)
               const pending = pendingCount(student.name)
+              const manualAnswers = answers.filter((answer) => {
+                const question = questions.find((item) => item.id === answer.questionId)
+                return question && question.answers.length === 0
+              })
+              const allGraded =
+                manualAnswers.length > 0 && manualAnswers.every((answer) => answer.graded)
+              const rightCount = answers.filter((answer) => answer.correct).length
+              const wrongCount = answers.length - rightCount
               return (
                 <div key={student.id} className="rounded-lg border border-slate-100">
                   <button
@@ -454,8 +462,16 @@ export default function TeacherAssignment() {
                     <span className="text-slate-800">
                       {isDone ? '✅' : '⏳'} {student.name}
                     </span>
-                    <span className="text-sm text-slate-400">
-                      {pending > 0 ? `待批改 ${pending}` : `${answers.length} 题`}{' '}
+                    <span
+                      className={`text-sm ${
+                        allGraded ? 'text-teal-600' : pending > 0 ? 'text-amber-600' : 'text-slate-400'
+                      }`}
+                    >
+                      {allGraded
+                        ? `已批改，正确 ${rightCount} 错误 ${wrongCount}`
+                        : pending > 0
+                          ? `待批改 ${pending}`
+                          : `${answers.length} 题`}{' '}
                       {expanded === student.name ? '▲' : '▼'}
                     </span>
                   </button>
