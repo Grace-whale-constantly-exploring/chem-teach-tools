@@ -216,7 +216,11 @@ export default function Quiz() {
                     })
                   ) : (
                     <>
-                      <ChemText text={question.content} />
+                      <QuestionContent
+                        content={question.content}
+                        images={question.images}
+                        tables={question.tables}
+                      />
                       <input
                         value={inputs[question.id] ?? ''}
                         onChange={(event) =>
