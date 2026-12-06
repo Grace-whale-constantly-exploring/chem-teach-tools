@@ -34,17 +34,22 @@ export default function Result() {
 
   const data = JSON.parse(raw) as ResultData
   const questionById = new Map(data.questions.map((item) => [item.id, item]))
-  const wrongCount = data.answers.filter((item) => !item.correct).length
+  const hasManual = data.questions.some((question) => question.answers.length === 0)
+  const autoAnswers = data.answers.filter((answer) => {
+    const question = questionById.get(answer.questionId)
+    return Boolean(question && question.answers.length > 0)
+  })
+  const autoRight = autoAnswers.filter((answer) => answer.correct).length
 
   return (
     <div className="min-h-screen p-5">
       <div className="max-w-md mx-auto text-center">
-        <p className="text-5xl">{data.passed ? '🎉' : '💪'}</p>
+        <p className="text-5xl">{hasManual ? '📝' : data.passed ? '🎉' : '💪'}</p>
         <h1 className="mt-3 text-2xl font-bold text-slate-800">
-          {data.passed ? '过关！' : '差一点，再来一次'}
+          {hasManual ? '待老师批改' : data.passed ? '过关！' : '差一点，再来一次'}
         </h1>
         <p className="mt-1 text-slate-500">
-          答对 {data.answers.length - wrongCount}/{data.answers.length}
+          自动判分：答对 {autoRight}/{autoAnswers.length}
         </p>
       </div>
 
