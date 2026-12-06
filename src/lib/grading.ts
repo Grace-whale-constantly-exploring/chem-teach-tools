@@ -84,7 +84,7 @@ export function parseAnswerSheet(text: string): Map<number, string> {
     const number = Number(match[1])
     if (number > letters.length) {
       const cleaned = (match[2] ?? '')
-        .replace(/[（(]\s*\d+\s*分\s*[)）]/g, '')
+        .replace(/[（(][^（()）]*?\d+\s*分[^（()）]*?[)）]/g, '')
         .replace(/\s+/g, ' ')
         .trim()
       map.set(number, cleaned)
