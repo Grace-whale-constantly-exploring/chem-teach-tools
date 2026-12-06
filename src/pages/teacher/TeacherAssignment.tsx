@@ -34,7 +34,7 @@ export default function TeacherAssignment() {
   const [importedImages, setImportedImages] = useState<Record<string, string>>({})
   const [importedTables, setImportedTables] = useState<Record<string, string>>({})
   const [pageRanges, setPageRanges] = useState<Record<number, string>>({})
-  const [pendingGrades, setPendingGrades] = useState<Record<string, boolean>>({})
+  const [pendingScores, setPendingScores] = useState<Record<string, number>>({})
   const [busy, setBusy] = useState(false)
   const [expanded, setExpanded] = useState<string | null>(null)
 
@@ -120,21 +120,21 @@ export default function TeacherAssignment() {
       return question && question.answers.length === 0
     }).length
 
-  function gradeAnswer(id: string, correct: boolean) {
-    setPendingGrades((value) => ({ ...value, [id]: correct }))
+  function gradeScore(id: string, score: number) {
+    setPendingScores((value) => ({ ...value, [id]: score }))
   }
 
   async function confirmGrades() {
-    if (!Object.keys(pendingGrades).length) {
+    if (!Object.keys(pendingScores).length) {
       setMessage('还没有待确认的批改')
       return
     }
     setBusy(true)
     try {
-      for (const [id, correct] of Object.entries(pendingGrades)) {
-        await store.updateAnswerCorrect(id, correct)
+      for (const [id, score] of Object.entries(pendingScores)) {
+        await store.updateAnswerCorrect(id, score > 0, score)
       }
-      setPendingGrades({})
+      setPendingScores({})
       setMessage('批改已确认并同步给学生')
       await load()
     } catch (err) {
@@ -504,9 +504,8 @@ export default function TeacherAssignment() {
                           const question = questions.find((item) => item.id === answer.questionId)
                           if (!question) return null
                           const manual = question.answers.length === 0
-                          const pendingGrade = pendingGrades[answer.id]
-                          const graded = pendingGrade !== undefined || answer.graded
-                          const correct = pendingGrade ?? answer.correct
+                          const pendingScore = pendingScores[answer.id]
+                          const displayScore = pendingScore ?? answer.score ?? 0
                           return (
                             <div key={answer.id} className="py-1">
                               <p className="text-slate-700">
@@ -517,39 +516,22 @@ export default function TeacherAssignment() {
                               </p>
                               {manual ? (
                                 <div className="mt-1 flex flex-wrap items-center gap-2">
-                                  {graded ? (
-                                    <>
-                                      <span
-                                        className={`text-xs ${
-                                          correct ? 'text-teal-600' : 'text-red-500'
-                                        }`}
-                                      >
-                                        {correct ? '✓ 已批改（对）' : '✗ 已批改（错）'}
-                                        {pendingGrade !== undefined ? '（未确认）' : ''}
-                                      </span>
-                                      <button
-                                        onClick={() => gradeAnswer(answer.id, !correct)}
-                                        className="rounded border border-slate-300 px-2 py-0.5 text-xs text-slate-500"
-                                      >
-                                        改判
-                                      </button>
-                                    </>
-                                  ) : (
-                                    <>
-                                      <span className="text-xs text-amber-600">待批改</span>
-                                      <button
-                                        onClick={() => gradeAnswer(answer.id, true)}
-                                        className="rounded border border-teal-300 px-2 py-0.5 text-xs text-teal-700"
-                                      >
-                                        ✓ 对
-                                      </button>
-                                      <button
-                                        onClick={() => gradeAnswer(answer.id, false)}
-                                        className="rounded border border-red-300 px-2 py-0.5 text-xs text-red-600"
-                                      >
-                                        ✗ 错
-                                      </button>
-                                    </>
+                                  <span className="text-xs text-slate-500">得分</span>
+                                  <input
+                                    type="number"
+                                    min={0}
+                                    value={displayScore}
+                                    onChange={(event) =>
+                                      gradeScore(answer.id, Number(event.target.value))
+                                    }
+                                    className="w-16 rounded border border-slate-300 px-2 py-0.5 text-xs"
+                                  />
+                                  <span className="text-xs text-slate-400">分</span>
+                                  {pendingScore !== undefined && (
+                                    <span className="text-xs text-amber-600">未确认</span>
+                                  )}
+                                  {pendingScore === undefined && answer.graded && (
+                                    <span className="text-xs text-teal-600">已批改</span>
                                   )}
                                 </div>
                               ) : (
@@ -558,7 +540,9 @@ export default function TeacherAssignment() {
                                     answer.correct ? 'text-teal-600' : 'text-red-500'
                                   }`}
                                 >
-                                  {answer.correct ? '✓ 自动判对' : '✗ 自动判错'}
+                                  {answer.correct
+                                    ? `✓ 自动判对（${answer.score ?? question.points ?? 3} 分）`
+                                    : '✗ 自动判错（0 分）'}
                                 </p>
                               )}
                             </div>
