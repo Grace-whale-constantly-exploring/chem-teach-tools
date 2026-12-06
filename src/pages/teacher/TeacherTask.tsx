@@ -17,6 +17,7 @@ export default function TeacherTask() {
   const [title, setTitle] = useState('')
   const [type, setType] = useState<AssignmentType>('practice')
   const [minutes, setMinutes] = useState(3)
+  const [passScore, setPassScore] = useState(60)
   const [deadline, setDeadline] = useState('')
   const [message, setMessage] = useState('')
   const [busy, setBusy] = useState(false)
@@ -44,6 +45,7 @@ export default function TeacherTask() {
         type,
         timeLimitMinutes: minutes,
         deadline: deadline ? new Date(`${deadline}T23:59:59`).getTime() : null,
+        passScore,
       })
       setTitle('')
       setDeadline('')
@@ -110,6 +112,16 @@ export default function TeacherTask() {
                 </option>
               ))}
             </select>
+          </label>
+          <label className="text-sm font-medium text-slate-700">
+            过关线（分）
+            <input
+              type="number"
+              min={0}
+              value={passScore}
+              onChange={(event) => setPassScore(Number(event.target.value))}
+              className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 outline-none"
+            />
           </label>
           <label className="text-sm font-medium text-slate-700">
             截止日期（可选）

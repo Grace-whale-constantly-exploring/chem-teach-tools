@@ -63,6 +63,7 @@ interface AssignmentRow {
   status: string
   time_limit_minutes: number
   deadline: string | null
+  pass_score: number | null
   created_at: string
 }
 
@@ -100,6 +101,7 @@ function toAssignment(row: AssignmentRow): Assignment {
     status: (row.status === 'published' ? 'published' : 'draft') as AssignmentStatus,
     timeLimitMinutes: row.time_limit_minutes,
     deadline: row.deadline ? new Date(row.deadline).getTime() : null,
+    passScore: row.pass_score ?? 60,
     createdAt: new Date(row.created_at).getTime(),
   }
 }
@@ -188,6 +190,7 @@ export const store = {
     type: AssignmentType
     timeLimitMinutes: number
     deadline: number | null
+    passScore?: number
   }): Promise<Assignment> {
     if (!hasSupabase || !supabase) {
       const db = load()
@@ -199,6 +202,7 @@ export const store = {
         status: 'draft',
         timeLimitMinutes: input.timeLimitMinutes,
         deadline: input.deadline,
+        passScore: input.passScore ?? 60,
         createdAt: Date.now(),
       }
       db.assignments.push(assignment)
@@ -214,6 +218,7 @@ export const store = {
         status: 'draft',
         time_limit_minutes: input.timeLimitMinutes,
         deadline: input.deadline ? new Date(input.deadline).toISOString() : null,
+        pass_score: input.passScore ?? 60,
       })
       .select()
       .single()

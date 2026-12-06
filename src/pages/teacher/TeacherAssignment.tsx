@@ -34,6 +34,7 @@ export default function TeacherAssignment() {
   const [importedImages, setImportedImages] = useState<Record<string, string>>({})
   const [importedTables, setImportedTables] = useState<Record<string, string>>({})
   const [pageRanges, setPageRanges] = useState<Record<number, string>>({})
+  const [questionPoints, setQuestionPoints] = useState<Record<number, number>>({})
   const [pendingScores, setPendingScores] = useState<Record<string, number>>({})
   const [busy, setBusy] = useState(false)
   const [expanded, setExpanded] = useState<string | null>(null)
@@ -230,6 +231,7 @@ export default function TeacherAssignment() {
           if (item.content.includes(`[[${label}]]`)) usedTables[label] = html
         }
         const range = pageRanges[index] ?? ''
+        const points = questionPoints[index] ?? 3
         const knowledgePoint = item.knowledgePoint.startsWith('PDF第')
           ? `${item.knowledgePoint}|${range}`
           : item.knowledgePoint || '批量导入'
@@ -243,6 +245,7 @@ export default function TeacherAssignment() {
           options: item.options,
           images: Object.keys(usedImages).length ? usedImages : undefined,
           tables: Object.keys(usedTables).length ? usedTables : undefined,
+          points,
           answers: item.answers,
           explanation: item.explanation,
         })
@@ -613,9 +616,24 @@ export default function TeacherAssignment() {
                         ? '判断'
                         : '填空'}
                   </span>
-                  <button onClick={() => removeItem(index)} className="text-red-500">
-                    删除
-                  </button>
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs text-slate-400">分值</span>
+                    <input
+                      type="number"
+                      min={0}
+                      value={questionPoints[index] ?? 3}
+                      onChange={(event) =>
+                        setQuestionPoints((value) => ({
+                          ...value,
+                          [index]: Number(event.target.value),
+                        }))
+                      }
+                      className="w-14 rounded border border-slate-200 px-1 py-0.5 text-xs"
+                    />
+                    <button onClick={() => removeItem(index)} className="text-red-500">
+                      删除
+                    </button>
+                  </div>
                 </div>
                 <textarea
                   value={item.content}
