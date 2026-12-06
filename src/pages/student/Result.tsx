@@ -1,6 +1,8 @@
+import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { QuestionContent } from '../../components/QuestionContent'
-import type { Question, QuizAnswer } from '../../types'
+import { store } from '../../lib/store'
+import type { AnswerRecord, Question, QuizAnswer } from '../../types'
 
 interface ResultData {
   code: string
@@ -15,8 +17,33 @@ export default function Result() {
   const navigate = useNavigate()
   const raw = sessionStorage.getItem('chem-quiz-result')
   const name = localStorage.getItem('chem-student-name') ?? ''
+  const [dbAnswers, setDbAnswers] = useState<Record<string, AnswerRecord>>({})
 
-  if (!raw) {
+  const data = raw ? (JSON.parse(raw) as ResultData) : null
+  const questionById = new Map((data?.questions ?? []).map((item) => [item.id, item]))
+
+  useEffect(() => {
+    if (!data) return
+    const assignmentId = data.assignmentId
+    let active = true
+    async function load() {
+      const answers = await store.listAnswers(assignmentId)
+      if (!active) return
+      const map: Record<string, AnswerRecord> = {}
+      for (const answer of answers) {
+        if (answer.studentName !== name) continue
+        const prev = map[answer.questionId]
+        if (!prev || answer.createdAt > prev.createdAt) map[answer.questionId] = answer
+      }
+      setDbAnswers(map)
+    }
+    void load()
+    return () => {
+      active = false
+    }
+  }, [data, name])
+
+  if (!data) {
     return (
       <div className="min-h-screen flex items-center justify-center p-6 text-center">
         <div>
@@ -32,14 +59,19 @@ export default function Result() {
     )
   }
 
-  const data = JSON.parse(raw) as ResultData
-  const questionById = new Map(data.questions.map((item) => [item.id, item]))
-  const hasManual = data.questions.some((question) => question.answers.length === 0)
+  const hasManual = data.questions.some((question) => {
+    if (question.answers.length > 0) return false
+    const answer = dbAnswers[question.id]
+    return !answer?.graded
+  })
   const autoAnswers = data.answers.filter((answer) => {
     const question = questionById.get(answer.questionId)
     return Boolean(question && question.answers.length > 0)
   })
-  const autoRight = autoAnswers.filter((answer) => answer.correct).length
+  const autoRight = autoAnswers.filter((answer) => {
+    const record = dbAnswers[answer.questionId]
+    return record ? record.correct : answer.correct
+  }).length
 
   return (
     <div className="min-h-screen p-5">
@@ -57,13 +89,19 @@ export default function Result() {
         {data.answers.map((answer, index) => {
           const question = questionById.get(answer.questionId)
           if (!question) return null
+          const record = dbAnswers[answer.questionId]
+          const manual = question.answers.length === 0
+          const graded = record?.graded ?? false
+          const correct = record ? record.correct : answer.correct
           return (
             <div
               key={answer.questionId}
               className={`rounded-2xl border p-4 ${
-                answer.correct
-                  ? 'border-teal-200 bg-teal-50'
-                  : 'border-red-200 bg-red-50'
+                manual && !graded
+                  ? 'border-amber-200 bg-amber-50'
+                  : correct
+                    ? 'border-teal-200 bg-teal-50'
+                    : 'border-red-200 bg-red-50'
               }`}
             >
               <p className="text-sm text-slate-400">第 {index + 1} 题</p>
@@ -73,16 +111,17 @@ export default function Result() {
               <p className="mt-2 text-sm text-slate-600">
                 你的答案：{answer.input || '（空）'}
               </p>
-              {question.answers.length === 0 ? (
-                <p className="text-sm text-amber-600">待老师批改</p>
+              {manual ? (
+                graded ? (
+                  <p className={`text-sm ${correct ? 'text-teal-600' : 'text-red-500'}`}>
+                    {correct ? '✓ 老师批改：对' : '✗ 老师批改：错'}
+                  </p>
+                ) : (
+                  <p className="text-sm text-amber-600">待老师批改</p>
+                )
               ) : (
-                <p className={`text-sm ${answer.correct ? 'text-teal-600' : 'text-red-500'}`}>
-                  {answer.correct ? '✓ 正确' : '✗ 错误'}
-                </p>
-              )}
-              {question.explanation && (
-                <p className="mt-2 text-sm text-slate-500">
-                  解析：{question.explanation}
+                <p className={`text-sm ${correct ? 'text-teal-600' : 'text-red-500'}`}>
+                  {correct ? '✓ 正确' : '✗ 错误'}
                 </p>
               )}
             </div>
