@@ -106,6 +106,7 @@ export default function Quiz() {
         questionId: answer.questionId,
         input: answer.input,
         correct: answer.correct,
+        score: answer.score ?? 0,
         createdAt: Date.now(),
       })),
     )
