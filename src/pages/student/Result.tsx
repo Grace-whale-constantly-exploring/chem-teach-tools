@@ -1,5 +1,4 @@
 import { useNavigate } from 'react-router-dom'
-import { ChemText } from '../../components/ChemText'
 import { QuestionContent } from '../../components/QuestionContent'
 import type { Question, QuizAnswer } from '../../types'
 
@@ -69,12 +68,12 @@ export default function Result() {
               <p className="mt-2 text-sm text-slate-600">
                 你的答案：{answer.input || '（空）'}
               </p>
-              {question.answers.length > 0 ? (
-                <p className="text-sm text-slate-600">
-                  正确答案：<ChemText text={question.answers.join(' / ')} />
-                </p>
-              ) : (
+              {question.answers.length === 0 ? (
                 <p className="text-sm text-amber-600">待老师批改</p>
+              ) : (
+                <p className={`text-sm ${answer.correct ? 'text-teal-600' : 'text-red-500'}`}>
+                  {answer.correct ? '✓ 正确' : '✗ 错误'}
+                </p>
               )}
               {question.explanation && (
                 <p className="mt-2 text-sm text-slate-500">

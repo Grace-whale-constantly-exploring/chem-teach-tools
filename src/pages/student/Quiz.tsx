@@ -72,7 +72,11 @@ export default function Quiz() {
         correct,
       }
     })
-    const passed = answers.every((answer) => answer.correct)
+    const passed = answers.every((answer) => {
+      const question = questions.find((item) => item.id === answer.questionId)
+      // 没有标准答案的题（大题）不计入判分，交给老师。
+      return !question || question.answers.length === 0 || answer.correct
+    })
 
     const progress = (await store.getProgress(assignmentId, name)) ?? {
       classCode: code,
