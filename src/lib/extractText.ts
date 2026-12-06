@@ -175,10 +175,26 @@ async function extractPdf(file: File): Promise<ExtractedFile> {
   return { text: lines.join('\n'), images, tables: {} }
 }
 
-export async function extractFile(file: File): Promise<ExtractedFile> {
+async function extractPdfText(file: File): Promise<ExtractedFile> {
+  const data = await file.arrayBuffer()
+  const pdf = await getDocument({ data }).promise
+  const pages: string[] = []
+  for (let index = 1; index <= pdf.numPages; index += 1) {
+    const page = await pdf.getPage(index)
+    const content = await page.getTextContent()
+    pages.push(
+      content.items
+        .map((item) => ('str' in item ? item.str : ''))
+        .join(' '),
+    )
+  }
+  return { text: pages.join('\n'), images: {}, tables: {} }
+}
+
+export async function extractFile(file: File, textOnly = false): Promise<ExtractedFile> {
   const name = file.name.toLowerCase()
   if (name.endsWith('.docx')) return extractDocx(file)
-  if (name.endsWith('.pdf')) return extractPdf(file)
+  if (name.endsWith('.pdf')) return textOnly ? extractPdfText(file) : extractPdf(file)
   if (name.endsWith('.doc')) {
     throw new Error('旧版 .doc 不支持，请在 Word 里另存为 .docx')
   }

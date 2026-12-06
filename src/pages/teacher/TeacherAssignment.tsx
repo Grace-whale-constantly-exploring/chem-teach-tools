@@ -236,7 +236,7 @@ export default function TeacherAssignment() {
     if (!file) return
     setBusy(true)
     try {
-      const { text } = await extractFile(file)
+      const { text } = await extractFile(file, true)
       setAnswerText(text)
       setMessage('已提取答案文本，点「回填答案」')
     } catch (err) {

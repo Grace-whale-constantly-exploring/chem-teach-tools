@@ -71,9 +71,9 @@ export function parseChoiceAnswers(text: string): Map<number, string> {
  */
 export function parseAnswerSheet(text: string): Map<number, string> {
   const map = new Map<number, string>()
-  // 1) 选择题：连续的 A-D 字母段（至少 5 个），按顺序对应 1..N。
-  const runs = text.match(/[A-D]{5,}/g) ?? []
-  const letters = runs.join('').replace(/\s/g, '')
+  // 1) 选择题：A-D 字母段（允许字母之间有空格/换行），至少 5 个，按顺序对应 1..N。
+  const runs = text.match(/(?:[A-D]\s*[.、．]?\s*){5,}/g) ?? []
+  const letters = runs.join('').replace(/[^A-D]/g, '')
   for (let index = 0; index < letters.length; index += 1) {
     map.set(index + 1, letters[index])
   }
