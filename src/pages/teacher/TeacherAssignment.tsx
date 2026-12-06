@@ -279,7 +279,8 @@ export default function TeacherAssignment() {
           const parts: string[] = []
           for (let number = start; number <= end; number += 1) {
             const value = answerMap.get(number)
-            if (value) parts.push(`${number}.${value}`)
+            // 长答案视为大题，不自动回填，交给老师人工批改。
+            if (value && value.length <= 20) parts.push(`${number}.${value}`)
           }
           if (parts.length) {
             await store.updateQuestionAnswers(pageQuestions[index].id, [parts.join(' ')])
@@ -295,7 +296,7 @@ export default function TeacherAssignment() {
       let updated = 0
       for (const item of (await store.listQuestions(id))) {
         const value = answerMap.get(updated + 1)
-        if (!value) continue
+        if (!value || value.length > 20) continue
         await store.updateQuestionAnswers(item.id, [value])
         updated += 1
       }
