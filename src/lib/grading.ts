@@ -64,6 +64,30 @@ export function parseChoiceAnswers(text: string): Map<number, string> {
   return map
 }
 
+/**
+ * 解析一份答案文本（答案页）：
+ * - 有题号（16.）→ 按题号提取内容；
+ * - 只有连续字母（ABBAC BACDB）→ 按顺序对应 1..N。
+ */
+export function parseAnswerSheet(text: string): Map<number, string> {
+  const map = new Map<number, string>()
+  const hasNumbers = /\n\s*\d{1,2}\s*[.、．]/.test(`\n${text}`) || /\d{1,2}\s*[.、．]\s*\(/.test(text)
+  if (hasNumbers) {
+    const re = /(\d{1,2})\s*[.、．)）:：]\s*([^\n]*)/g
+    let match: RegExpExecArray | null
+    while ((match = re.exec(text)) !== null) {
+      const number = Number(match[1])
+      if (!map.has(number)) map.set(number, (match[2] ?? '').trim())
+    }
+    return map
+  }
+  const letters = text.replace(/[^A-D]/g, '')
+  for (let index = 0; index < letters.length; index += 1) {
+    map.set(index + 1, letters[index])
+  }
+  return map
+}
+
 /** 整页题的判分：标准答案和学生的都按题号解析，逐题比对。 */
 export function isPageCorrect(studentText: string, standardText: string): boolean {
   const standard = parseChoiceAnswers(standardText)

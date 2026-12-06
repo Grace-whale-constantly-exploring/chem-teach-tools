@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { parsePastedQuestions, type ParsedQuestion } from '../../lib/parseQuestions'
 import { extractFile } from '../../lib/extractText'
-import { parseAnswers } from '../../lib/parseAnswers'
+import { parseAnswerSheet } from '../../lib/grading'
 import { store } from '../../lib/store'
 import type {
   AnswerRecord,
@@ -33,6 +33,7 @@ export default function TeacherAssignment() {
   const [answerText, setAnswerText] = useState('')
   const [importedImages, setImportedImages] = useState<Record<string, string>>({})
   const [importedTables, setImportedTables] = useState<Record<string, string>>({})
+  const [pageRanges, setPageRanges] = useState<Record<number, string>>({})
   const [busy, setBusy] = useState(false)
   const [expanded, setExpanded] = useState<string | null>(null)
 
@@ -140,7 +141,8 @@ export default function TeacherAssignment() {
         }))
         setText('')
         setParsed(pageQuestions)
-        setMessage(`PDF 共 ${pages.length} 页，已按整页生成题目，确认后导入`)
+        setPageRanges({})
+        setMessage(`PDF 共 ${pages.length} 页，已按整页生成题目；填好每页题号范围后导入`)
         return
       }
       setText(text)
@@ -246,18 +248,44 @@ export default function TeacherAssignment() {
   }
 
   async function handleImportAnswers() {
-    const parsedAnswers = parseAnswers(answerText)
-    if (!parsedAnswers.length) {
-      setMessage('没有识别到答案，格式如 1.C 2.B 3.A')
+    const answerMap = parseAnswerSheet(answerText)
+    if (!answerMap.size) {
+      setMessage('没有识别到答案，格式如 1.A 2.B 或 16.(1)…')
       return
     }
     setBusy(true)
     try {
+      const existing = await store.listQuestions(id)
+      const pageQuestions = existing.filter((question) =>
+        question.knowledgePoint.startsWith('PDF第'),
+      )
+      if (pageQuestions.length) {
+        let updated = 0
+        for (let index = 0; index < pageQuestions.length; index += 1) {
+          const range = pageRanges[index] ?? ''
+          const match = range.match(/(\d+)\s*[-~—]\s*(\d+)/)
+          if (!match) continue
+          const parts: string[] = []
+          for (let number = Number(match[1]); number <= Number(match[2]); number += 1) {
+            const value = answerMap.get(number)
+            if (value) parts.push(`${number}.${value}`)
+          }
+          if (parts.length) {
+            await store.updateQuestionAnswers(pageQuestions[index].id, [parts.join(' ')])
+            updated += 1
+          }
+        }
+        setMessage(`已按页范围回填 ${updated} 页答案`)
+        setAnswerText('')
+        await load()
+        return
+      }
+
       let updated = 0
-      for (const item of parsedAnswers) {
-        const question = questions[item.number - 1]
-        if (!question) continue
-        await store.updateQuestionAnswers(question.id, [item.answer])
+      for (const item of (await store.listQuestions(id))) {
+        const value = answerMap.get(updated + 1)
+        if (!value) continue
+        await store.updateQuestionAnswers(item.id, [value])
         updated += 1
       }
       setMessage(`已回填 ${updated} 道题的答案`)
@@ -499,6 +527,14 @@ export default function TeacherAssignment() {
                 />
                 {imagesOf(item.content).length > 0 && (
                   <div className="mt-2 flex flex-wrap items-center gap-2">
+                    <input
+                      value={pageRanges[index] ?? ''}
+                      onChange={(event) =>
+                        setPageRanges((value) => ({ ...value, [index]: event.target.value }))
+                      }
+                      placeholder="题号范围，如 1-6"
+                      className="w-32 rounded border border-slate-200 px-2 py-1 text-xs"
+                    />
                     {imagesOf(item.content).map((label) => (
                       <div
                         key={label}
