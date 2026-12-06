@@ -57,7 +57,8 @@ export function parsePastedQuestions(input: string): ParsedQuestion[] {
     '$1\n$2',
   )
   // PDF 没有换行：在题号前强制断行（1-2 位题号 + 点/顿号，后面不跟数字）。
-  text = text.replace(/([^\n])\s*(\d{1,2}\s*[.、．)）](?!\d))/g, '$1\n$2')
+  // 注意：不把 `)`/`）` 当题号分隔符，否则 `（1）` 会被拆成两道题。
+  text = text.replace(/([^\n])\s*(\d{1,2}\s*[.、．](?!\d))/g, '$1\n$2')
   const lines = text.split(/\r?\n/)
   const blocks: string[][] = []
   let current: string[] = []
@@ -122,8 +123,8 @@ export function parsePastedQuestions(input: string): ParsedQuestion[] {
     let content = cleanContent(stripNumber(contentLines.join('\n').trim()))
     if (!content) continue
 
-    // 选项和题干挤在同一行时，从题干里再拆一次。
-    if (!options?.length) {
+    // 选项和题干挤在同一行时，从题干里再拆一次（PDF 常见）。
+    if (!options?.length || options.length < 2) {
       const inline = splitInlineOptions(content)
       if (inline.options.length >= 2) {
         options = inline.options

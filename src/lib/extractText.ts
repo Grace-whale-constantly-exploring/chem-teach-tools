@@ -160,6 +160,8 @@ function cleanPdfText(raw: string): string {
     .replace(/[ \t]+/g, ' ')
     // 元素 + 空格 + 数字 → 合并（Na 2 → Na2、CO 3 → CO3）
     .replace(/([A-Z][a-z]?)\s+(\d+)/g, '$1$2')
+    // 元素 + 空格 + 电荷 → 合并（Na + → Na+、Cl - → Cl-）
+    .replace(/([A-Z][a-z]?)\s+([+\-])(?![A-Za-z0-9])/g, '$1$2')
     // 全角点、全角括号统一
     .replace(/[．。]/g, '.')
     .replace(/[（]/g, '(')
