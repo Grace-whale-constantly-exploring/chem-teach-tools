@@ -617,19 +617,23 @@ export default function TeacherAssignment() {
                         : '填空'}
                   </span>
                   <div className="flex items-center gap-2">
-                    <span className="text-xs text-slate-400">分值</span>
-                    <input
-                      type="number"
-                      min={0}
-                      value={questionPoints[index] ?? 3}
-                      onChange={(event) =>
-                        setQuestionPoints((value) => ({
-                          ...value,
-                          [index]: Number(event.target.value),
-                        }))
-                      }
-                      className="w-14 rounded border border-slate-200 px-1 py-0.5 text-xs"
-                    />
+                    {item.type !== 'fill' && (
+                      <>
+                        <span className="text-xs text-slate-400">分值</span>
+                        <input
+                          type="number"
+                          min={0}
+                          value={questionPoints[index] ?? 3}
+                          onChange={(event) =>
+                            setQuestionPoints((value) => ({
+                              ...value,
+                              [index]: Number(event.target.value),
+                            }))
+                          }
+                          className="w-14 rounded border border-slate-200 px-1 py-0.5 text-xs"
+                        />
+                      </>
+                    )}
                     <button onClick={() => removeItem(index)} className="text-red-500">
                       删除
                     </button>

@@ -65,7 +65,11 @@ export default function Quiz() {
       const input = collectInput(question)
       let score = 0
       let correct = false
-      if (question.images && question.answers[0]) {
+      if (question.answers.length === 0) {
+        // 没有标准答案（大题）：不自动判分，0 分，等老师给。
+        score = 0
+        correct = false
+      } else if (question.images && question.answers[0]) {
         const result = gradePage(input, question.answers[0], question.points ?? 3)
         score = result.score
         correct = result.allCorrect
