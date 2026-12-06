@@ -536,14 +536,17 @@ export default function TeacherAssignment() {
                 />
                 {imagesOf(item.content).length > 0 && (
                   <div className="mt-2 flex flex-wrap items-center gap-2">
-                    <input
-                      value={pageRanges[index] ?? ''}
-                      onChange={(event) =>
-                        setPageRanges((value) => ({ ...value, [index]: event.target.value }))
-                      }
-                      placeholder="题号范围，如 1-6"
-                      className="w-32 rounded border border-slate-200 px-2 py-1 text-xs"
-                    />
+                    <label className="flex items-center gap-1 text-xs text-slate-500">
+                      题号范围
+                      <input
+                        value={pageRanges[index] ?? ''}
+                        onChange={(event) =>
+                          setPageRanges((value) => ({ ...value, [index]: event.target.value }))
+                        }
+                        placeholder="如 1-6"
+                        className="w-24 rounded border border-slate-200 px-2 py-1 text-xs"
+                      />
+                    </label>
                     {imagesOf(item.content).map((label) => (
                       <div
                         key={label}

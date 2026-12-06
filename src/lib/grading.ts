@@ -77,8 +77,8 @@ export function parseAnswerSheet(text: string): Map<number, string> {
   for (let index = 0; index < letters.length; index += 1) {
     map.set(index + 1, letters[index])
   }
-  // 2) 大题：题号 + 内容（16.（1）…）。
-  const re = /(\d{1,2})\s*[.、．)）:：]\s*([^\n]*)/g
+  // 2) 大题：按主题号（16. 17.）切分，子问 (1) 不算题号。
+  const re = /(?<![（(])(\d{1,2})\s*[.、．)）:：]\s*([\s\S]*?)(?=\s*(?<![（(])\d{1,2}\s*[.、．)）:：]|$)/g
   let match: RegExpExecArray | null
   while ((match = re.exec(text)) !== null) {
     const number = Number(match[1])
