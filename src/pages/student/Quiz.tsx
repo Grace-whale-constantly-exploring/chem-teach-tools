@@ -225,7 +225,7 @@ export default function Quiz() {
                             [question.id]: event.target.value,
                           }))
                         }
-                        placeholder="输入答案"
+                        placeholder={`第 ${index + 1} 题答案`}
                         className="mt-2 w-full rounded-lg border border-slate-300 px-3 py-2 text-base outline-none focus:border-teal-500"
                       />
                     </>

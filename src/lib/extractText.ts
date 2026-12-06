@@ -154,32 +154,25 @@ async function extractDocx(file: File): Promise<ExtractedFile> {
   return { text: lines.join('\n'), images, tables }
 }
 
-function cleanPdfText(raw: string): string {
-  return raw
-    .replace(/\u00a0/g, ' ')
-    .replace(/[ \t]+/g, ' ')
-    // 元素 + 空格 + 数字 → 合并（Na 2 → Na2、CO 3 → CO3）
-    .replace(/([A-Z][a-z]?)\s+(\d+)/g, '$1$2')
-    // 元素 + 空格 + 电荷 → 合并（Na + → Na+、Cl - → Cl-）
-    .replace(/([A-Z][a-z]?)\s+([+\-])(?![A-Za-z0-9])/g, '$1$2')
-    // 全角点、全角括号统一
-    .replace(/[．。]/g, '.')
-    .replace(/[（]/g, '(')
-    .replace(/[）]/g, ')')
-    .trim()
-}
-
 async function extractPdf(file: File): Promise<ExtractedFile> {
   const data = await file.arrayBuffer()
   const pdf = await getDocument({ data }).promise
-  const pages: string[] = []
+  const images: Record<string, string> = {}
+  const lines: string[] = []
   for (let index = 1; index <= pdf.numPages; index += 1) {
     const page = await pdf.getPage(index)
-    const content = await page.getTextContent()
-    const raw = content.items.map((item) => ('str' in item ? item.str : '')).join(' ')
-    pages.push(cleanPdfText(raw))
+    const viewport = page.getViewport({ scale: 1.5 })
+    const canvas = document.createElement('canvas')
+    canvas.width = viewport.width
+    canvas.height = viewport.height
+    const context = canvas.getContext('2d')
+    if (!context) continue
+    await page.render({ canvas, canvasContext: context, viewport }).promise
+    const label = `图${index}`
+    images[label] = canvas.toDataURL('image/jpeg', 0.85)
+    lines.push(`[[${label}]]`)
   }
-  return { text: pages.join('\n'), images: {}, tables: {} }
+  return { text: lines.join('\n'), images, tables: {} }
 }
 
 export async function extractFile(file: File): Promise<ExtractedFile> {

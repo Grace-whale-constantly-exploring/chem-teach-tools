@@ -127,9 +127,23 @@ export default function TeacherAssignment() {
     setBusy(true)
     try {
       const { text, images, tables } = await extractFile(file)
-      setText(text)
       setImportedImages(images)
       setImportedTables(tables)
+      if (file.name.toLowerCase().endsWith('.pdf')) {
+        const pages = text.split('\n').filter(Boolean)
+        const pageQuestions: ParsedQuestion[] = pages.map((line, index) => ({
+          content: line,
+          answers: [],
+          type: 'fill',
+          difficulty: 1,
+          knowledgePoint: `PDF第${index + 1}页`,
+        }))
+        setText('')
+        setParsed(pageQuestions)
+        setMessage(`PDF 共 ${pages.length} 页，已按整页生成题目，确认后导入`)
+        return
+      }
+      setText(text)
       setParsed([])
       setMessage(
         `已提取文本${images && Object.keys(images).length ? `、${Object.keys(images).length} 张图` : ''}${

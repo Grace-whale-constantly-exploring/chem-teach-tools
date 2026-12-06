@@ -38,6 +38,8 @@ export function normalize(input: string): string {
 }
 
 export function isCorrect(input: string, accepted: string[]): boolean {
+  // 没有标准答案（如 PDF 整页题）：填了就算完成，不判错。
+  if (!accepted.length) return input.trim().length > 0
   const parts = input.split('|')
   if (parts.length > 1) {
     // 多空填空：逐空比较，答案不足时用最后一个兜底。
