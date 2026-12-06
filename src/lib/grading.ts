@@ -53,13 +53,19 @@ export function isCorrect(input: string, accepted: string[]): boolean {
   return accepted.some((item) => normalize(item) === value)
 }
 
-/** 把「1.A 2.C 3、B」解析成 { 1: 'A', 2: 'C' }。 */
+/** 把「1.A 2.C 3、B」解析成 { 1: 'A', 2: 'C' }；只写字母时按顺序对应 1..N。 */
 export function parseChoiceAnswers(text: string): Map<number, string> {
   const map = new Map<number, string>()
   const re = /(\d{1,2})\s*[.、．)）:：]?\s*([A-D])(?![A-Za-z])/g
   let match: RegExpExecArray | null
   while ((match = re.exec(text)) !== null) {
     map.set(Number(match[1]), match[2])
+  }
+  if (!map.size) {
+    const letters = text.replace(/[^A-D]/g, '')
+    for (let index = 0; index < letters.length; index += 1) {
+      map.set(index + 1, letters[index])
+    }
   }
   return map
 }

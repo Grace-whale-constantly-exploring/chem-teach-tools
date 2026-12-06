@@ -506,10 +506,15 @@ export default function TeacherAssignment() {
                           const manual = question.answers.length === 0
                           const pendingScore = pendingScores[answer.id]
                           const displayScore = pendingScore ?? answer.score ?? 0
+                          const [pageTitle, rangeText] = question.knowledgePoint.split('|')
                           return (
                             <div key={answer.id} className="py-1">
                               <p className="text-slate-700">
-                                {question.content.replace(/\[\[[^\]]+\]\]/g, '[图]').slice(0, 60)}
+                                {pageTitle}
+                                {rangeText ? `（第 ${rangeText} 题）` : ''}
+                              </p>
+                              <p className="text-xs text-slate-400">
+                                标准答案：{question.answers[0]?.slice(0, 100) || '（无，人工批改）'}
                               </p>
                               <p className="text-xs text-slate-500">
                                 学生答案：{answer.input || '（空）'}
