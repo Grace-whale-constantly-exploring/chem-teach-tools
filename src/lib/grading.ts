@@ -71,19 +71,20 @@ export function parseChoiceAnswers(text: string): Map<number, string> {
  */
 export function parseAnswerSheet(text: string): Map<number, string> {
   const map = new Map<number, string>()
-  const hasNumbers = /\n\s*\d{1,2}\s*[.、．]/.test(`\n${text}`) || /\d{1,2}\s*[.、．]\s*\(/.test(text)
-  if (hasNumbers) {
-    const re = /(\d{1,2})\s*[.、．)）:：]\s*([^\n]*)/g
-    let match: RegExpExecArray | null
-    while ((match = re.exec(text)) !== null) {
-      const number = Number(match[1])
-      if (!map.has(number)) map.set(number, (match[2] ?? '').trim())
-    }
-    return map
-  }
-  const letters = text.replace(/[^A-D]/g, '')
+  // 1) 选择题：连续的 A-D 字母段（至少 5 个），按顺序对应 1..N。
+  const runs = text.match(/[A-D]{5,}/g) ?? []
+  const letters = runs.join('').replace(/\s/g, '')
   for (let index = 0; index < letters.length; index += 1) {
     map.set(index + 1, letters[index])
+  }
+  // 2) 大题：题号 + 内容（16.（1）…）。
+  const re = /(\d{1,2})\s*[.、．)）:：]\s*([^\n]*)/g
+  let match: RegExpExecArray | null
+  while ((match = re.exec(text)) !== null) {
+    const number = Number(match[1])
+    if (number > letters.length) {
+      map.set(number, (match[2] ?? '').trim())
+    }
   }
   return map
 }
