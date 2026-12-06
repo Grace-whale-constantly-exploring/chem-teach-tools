@@ -78,6 +78,7 @@ interface QuestionRow {
   images: Record<string, string> | null
   tables: Record<string, string> | null
   answers: string[]
+  points: number | null
   explanation: string | null
 }
 
@@ -116,6 +117,7 @@ function toQuestion(row: QuestionRow): Question {
     images: row.images ?? undefined,
     tables: row.tables ?? undefined,
     answers: row.answers ?? [],
+    points: row.points ?? 3,
     explanation: row.explanation ?? undefined,
   }
 }
@@ -285,6 +287,7 @@ export const store = {
         options: input.options ?? null,
         images: input.images ?? null,
         tables: input.tables ?? null,
+        points: input.points ?? 3,
         answers: input.answers,
         explanation: input.explanation ?? null,
       })
@@ -449,6 +452,7 @@ export const store = {
         question_id: record.questionId,
         input: record.input,
         correct: record.correct,
+        score: record.score ?? 0,
       })),
     )
   },
@@ -470,25 +474,26 @@ export const store = {
       input: row.input ?? '',
       correct: row.correct,
       graded: row.graded ?? false,
+      score: row.score ?? 0,
       createdAt: new Date(row.created_at).getTime(),
     }))
   },
 
-  async updateAnswerCorrect(id: string, correct: boolean): Promise<void> {
+  async updateAnswerCorrect(id: string, correct: boolean, score?: number): Promise<void> {
     if (!hasSupabase || !supabase) {
       const db = load()
       const item = db.answers.find((answer) => answer.id === id)
       if (item) {
         item.correct = correct
         item.graded = true
+        if (score !== undefined) item.score = score
       }
       save(db)
       return
     }
-    const { error } = await supabase
-      .from('answers')
-      .update({ correct, graded: true })
-      .eq('id', id)
+    const patch: Record<string, unknown> = { correct, graded: true }
+    if (score !== undefined) patch.score = score
+    const { error } = await supabase.from('answers').update(patch).eq('id', id)
     if (error) throw new Error(error.message)
   },
 
@@ -512,6 +517,7 @@ export const store = {
       input: row.input ?? '',
       correct: row.correct,
       graded: row.graded ?? false,
+      score: row.score ?? 0,
       createdAt: new Date(row.created_at).getTime(),
     }))
   },

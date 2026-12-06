@@ -14,6 +14,7 @@ export interface Assignment {
   status: AssignmentStatus
   timeLimitMinutes: number
   deadline: number | null
+  passScore?: number
   createdAt: number
 }
 
@@ -30,6 +31,7 @@ export interface Question {
   tables?: Record<string, string>
   answers: string[]
   explanation?: string
+  points?: number
 }
 
 export interface ClassRoom {
@@ -63,6 +65,7 @@ export interface AnswerRecord {
   input: string
   correct: boolean
   graded?: boolean
+  score?: number
   createdAt: number
 }
 
