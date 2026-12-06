@@ -55,6 +55,7 @@ export interface StudentProgress {
 }
 
 export interface AnswerRecord {
+  id: string
   classCode: string
   assignmentId: string
   studentName: string

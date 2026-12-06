@@ -103,23 +103,25 @@ export default function TeacherAssignment() {
   })
   const maxWrong = Math.max(1, ...perQuestion.map((item) => item.wrongStudents))
 
-  const studentWrong = (name: string) => {
-    const map = new Map<string, { questionId: string; count: number; lastInput: string }>()
+  const studentAnswers = (name: string) => {
+    const latest = new Map<string, AnswerRecord>()
     for (const answer of rosterAnswers) {
-      if (answer.studentName !== name || answer.correct) continue
-      const prev = map.get(answer.questionId)
-      if (prev) {
-        prev.count += 1
-        prev.lastInput = answer.input
-      } else {
-        map.set(answer.questionId, {
-          questionId: answer.questionId,
-          count: 1,
-          lastInput: answer.input,
-        })
-      }
+      if (answer.studentName !== name) continue
+      const prev = latest.get(answer.questionId)
+      if (!prev || answer.createdAt > prev.createdAt) latest.set(answer.questionId, answer)
     }
-    return [...map.values()]
+    return [...latest.values()]
+  }
+
+  const pendingCount = (name: string) =>
+    studentAnswers(name).filter((answer) => {
+      const question = questions.find((item) => item.id === answer.questionId)
+      return question && question.answers.length === 0
+    }).length
+
+  async function gradeAnswer(id: string, correct: boolean) {
+    await store.updateAnswerCorrect(id, correct)
+    await load()
   }
 
   async function handleFile(event: React.ChangeEvent<HTMLInputElement>) {
@@ -441,7 +443,8 @@ export default function TeacherAssignment() {
           <div className="mt-2 flex flex-col gap-2">
             {students.map((student) => {
               const isDone = completedNames.has(student.name)
-              const wrongs = studentWrong(student.name)
+              const answers = studentAnswers(student.name)
+              const pending = pendingCount(student.name)
               return (
                 <div key={student.id} className="rounded-lg border border-slate-100">
                   <button
@@ -452,26 +455,52 @@ export default function TeacherAssignment() {
                       {isDone ? '✅' : '⏳'} {student.name}
                     </span>
                     <span className="text-sm text-slate-400">
-                      {wrongs.length} 道错题 {expanded === student.name ? '▲' : '▼'}
+                      {pending > 0 ? `待批改 ${pending}` : `${answers.length} 题`}{' '}
+                      {expanded === student.name ? '▲' : '▼'}
                     </span>
                   </button>
                   {expanded === student.name && (
                     <div className="border-t border-slate-100 px-3 py-2 text-sm">
-                      {wrongs.length === 0 ? (
-                        <p className="text-slate-400">没有错题</p>
+                      {answers.length === 0 ? (
+                        <p className="text-slate-400">还没有答题</p>
                       ) : (
-                        wrongs.map((item) => {
-                          const question = questions.find((q) => q.id === item.questionId)
+                        answers.map((answer) => {
+                          const question = questions.find((item) => item.id === answer.questionId)
                           if (!question) return null
+                          const manual = question.answers.length === 0
                           return (
-                            <div key={item.questionId} className="py-1">
-                              <p className="text-slate-700">{question.content}</p>
-                              <p className="text-xs text-red-500">
-                                错过 {item.count} 次 · 最近答案：{item.lastInput || '（空）'}
+                            <div key={answer.id} className="py-1">
+                              <p className="text-slate-700">
+                                {question.content.replace(/\[\[[^\]]+\]\]/g, '[图]').slice(0, 60)}
                               </p>
-                              <p className="text-xs text-slate-400">
-                                正确答案：{question.answers.join(' / ')}
+                              <p className="text-xs text-slate-500">
+                                学生答案：{answer.input || '（空）'}
                               </p>
+                              {manual ? (
+                                <div className="mt-1 flex items-center gap-2">
+                                  <span className="text-xs text-amber-600">待批改</span>
+                                  <button
+                                    onClick={() => void gradeAnswer(answer.id, true)}
+                                    className="rounded border border-teal-300 px-2 py-0.5 text-xs text-teal-700"
+                                  >
+                                    ✓ 对
+                                  </button>
+                                  <button
+                                    onClick={() => void gradeAnswer(answer.id, false)}
+                                    className="rounded border border-red-300 px-2 py-0.5 text-xs text-red-600"
+                                  >
+                                    ✗ 错
+                                  </button>
+                                </div>
+                              ) : (
+                                <p
+                                  className={`text-xs ${
+                                    answer.correct ? 'text-teal-600' : 'text-red-500'
+                                  }`}
+                                >
+                                  {answer.correct ? '✓ 自动判对' : '✗ 自动判错'}
+                                </p>
+                              )}
                             </div>
                           )
                         })

@@ -433,11 +433,11 @@ export const store = {
     if (error) throw new Error(error.message)
   },
 
-  async recordAnswers(records: AnswerRecord[]): Promise<void> {
+  async recordAnswers(records: Omit<AnswerRecord, 'id'>[]): Promise<void> {
     if (!records.length) return
     if (!hasSupabase || !supabase) {
       const db = load()
-      db.answers.push(...records)
+      db.answers.push(...records.map((record) => ({ ...record, id: uid() })))
       save(db)
       return
     }
@@ -462,6 +462,7 @@ export const store = {
       .select()
       .eq('assignment_id', assignmentId)
     return (data ?? []).map((row) => ({
+      id: row.id,
       classCode: row.class_code,
       assignmentId: row.assignment_id,
       studentName: row.student_name,
@@ -470,6 +471,18 @@ export const store = {
       correct: row.correct,
       createdAt: new Date(row.created_at).getTime(),
     }))
+  },
+
+  async updateAnswerCorrect(id: string, correct: boolean): Promise<void> {
+    if (!hasSupabase || !supabase) {
+      const db = load()
+      const item = db.answers.find((answer) => answer.id === id)
+      if (item) item.correct = correct
+      save(db)
+      return
+    }
+    const { error } = await supabase.from('answers').update({ correct }).eq('id', id)
+    if (error) throw new Error(error.message)
   },
 
   async listStudentAnswers(classCode: string, studentName: string): Promise<AnswerRecord[]> {
@@ -484,6 +497,7 @@ export const store = {
       .eq('class_code', classCode)
       .eq('student_name', studentName)
     return (data ?? []).map((row) => ({
+      id: row.id,
       classCode: row.class_code,
       assignmentId: row.assignment_id,
       studentName: row.student_name,
