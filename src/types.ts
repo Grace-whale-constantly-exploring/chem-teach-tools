@@ -62,6 +62,7 @@ export interface AnswerRecord {
   questionId: string
   input: string
   correct: boolean
+  graded?: boolean
   createdAt: number
 }
 

@@ -477,21 +477,39 @@ export default function TeacherAssignment() {
                                 学生答案：{answer.input || '（空）'}
                               </p>
                               {manual ? (
-                                <div className="mt-1 flex items-center gap-2">
-                                  <span className="text-xs text-amber-600">待批改</span>
-                                  <button
-                                    onClick={() => void gradeAnswer(answer.id, true)}
-                                    className="rounded border border-teal-300 px-2 py-0.5 text-xs text-teal-700"
-                                  >
-                                    ✓ 对
-                                  </button>
-                                  <button
-                                    onClick={() => void gradeAnswer(answer.id, false)}
-                                    className="rounded border border-red-300 px-2 py-0.5 text-xs text-red-600"
-                                  >
-                                    ✗ 错
-                                  </button>
-                                </div>
+                                answer.graded ? (
+                                  <div className="mt-1 flex items-center gap-2">
+                                    <span
+                                      className={`text-xs ${
+                                        answer.correct ? 'text-teal-600' : 'text-red-500'
+                                      }`}
+                                    >
+                                      {answer.correct ? '✓ 已批改（对）' : '✗ 已批改（错）'}
+                                    </span>
+                                    <button
+                                      onClick={() => void gradeAnswer(answer.id, !answer.correct)}
+                                      className="rounded border border-slate-300 px-2 py-0.5 text-xs text-slate-500"
+                                    >
+                                      改判
+                                    </button>
+                                  </div>
+                                ) : (
+                                  <div className="mt-1 flex items-center gap-2">
+                                    <span className="text-xs text-amber-600">待批改</span>
+                                    <button
+                                      onClick={() => void gradeAnswer(answer.id, true)}
+                                      className="rounded border border-teal-300 px-2 py-0.5 text-xs text-teal-700"
+                                    >
+                                      ✓ 对
+                                    </button>
+                                    <button
+                                      onClick={() => void gradeAnswer(answer.id, false)}
+                                      className="rounded border border-red-300 px-2 py-0.5 text-xs text-red-600"
+                                    >
+                                      ✗ 错
+                                    </button>
+                                  </div>
+                                )
                               ) : (
                                 <p
                                   className={`text-xs ${

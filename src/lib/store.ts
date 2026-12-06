@@ -469,6 +469,7 @@ export const store = {
       questionId: row.question_id,
       input: row.input ?? '',
       correct: row.correct,
+      graded: row.graded ?? false,
       createdAt: new Date(row.created_at).getTime(),
     }))
   },
@@ -477,11 +478,17 @@ export const store = {
     if (!hasSupabase || !supabase) {
       const db = load()
       const item = db.answers.find((answer) => answer.id === id)
-      if (item) item.correct = correct
+      if (item) {
+        item.correct = correct
+        item.graded = true
+      }
       save(db)
       return
     }
-    const { error } = await supabase.from('answers').update({ correct }).eq('id', id)
+    const { error } = await supabase
+      .from('answers')
+      .update({ correct, graded: true })
+      .eq('id', id)
     if (error) throw new Error(error.message)
   },
 
@@ -504,6 +511,7 @@ export const store = {
       questionId: row.question_id,
       input: row.input ?? '',
       correct: row.correct,
+      graded: row.graded ?? false,
       createdAt: new Date(row.created_at).getTime(),
     }))
   },
