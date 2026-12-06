@@ -273,9 +273,11 @@ export default function TeacherAssignment() {
             : ''
           const range = savedRange || pageRanges[index] || ''
           const match = range.match(/(\d+)\s*[-~—]\s*(\d+)/)
-          if (!match) continue
+          const start = match ? Number(match[1]) : Number((range.match(/\d+/) ?? [''])[0] || 0)
+          const end = match ? Number(match[2]) : start
+          if (!start) continue
           const parts: string[] = []
-          for (let number = Number(match[1]); number <= Number(match[2]); number += 1) {
+          for (let number = start; number <= end; number += 1) {
             const value = answerMap.get(number)
             if (value) parts.push(`${number}.${value}`)
           }
