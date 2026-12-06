@@ -11,6 +11,8 @@ interface ResultData {
   answers: QuizAnswer[]
   passed: boolean
   questions: Question[]
+  totalScore?: number
+  passScore?: number
 }
 
 export default function Result() {
@@ -64,14 +66,6 @@ export default function Result() {
     const answer = dbAnswers[question.id]
     return !answer?.graded
   })
-  const autoAnswers = data.answers.filter((answer) => {
-    const question = questionById.get(answer.questionId)
-    return Boolean(question && question.answers.length > 0)
-  })
-  const autoRight = autoAnswers.filter((answer) => {
-    const record = dbAnswers[answer.questionId]
-    return record ? record.correct : answer.correct
-  }).length
 
   return (
     <div className="min-h-screen p-5">
@@ -81,7 +75,7 @@ export default function Result() {
           {hasManual ? '待老师批改' : data.passed ? '过关！' : '差一点，再来一次'}
         </h1>
         <p className="mt-1 text-slate-500">
-          自动判分：答对 {autoRight}/{autoAnswers.length}
+          总分 {data.totalScore ?? 0} / 过关线 {data.passScore ?? 60}
         </p>
       </div>
 

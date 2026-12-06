@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
-import { isCorrect, isPageCorrect } from '../../lib/grading'
+import { gradePage, isCorrect } from '../../lib/grading'
 import { store } from '../../lib/store'
 import { ChemText } from '../../components/ChemText'
 import { QuestionContent } from '../../components/QuestionContent'
@@ -60,23 +60,29 @@ export default function Quiz() {
     }
     submittedRef.current = true
     setSubmitting(true)
+    let totalScore = 0
     const answers = questions.map((question) => {
       const input = collectInput(question)
-      const correct =
-        question.images && question.answers[0]
-          ? isPageCorrect(input, question.answers[0])
-          : isCorrect(input, question.answers)
+      let score = 0
+      let correct = false
+      if (question.images && question.answers[0]) {
+        const result = gradePage(input, question.answers[0], question.points ?? 3)
+        score = result.score
+        correct = result.allCorrect
+      } else {
+        correct = isCorrect(input, question.answers)
+        score = correct ? (question.points ?? 3) : 0
+      }
+      totalScore += score
       return {
         questionId: question.id,
         input,
         correct,
+        score,
       }
     })
-    const passed = answers.every((answer) => {
-      const question = questions.find((item) => item.id === answer.questionId)
-      // 没有标准答案的题（大题）不计入判分，交给老师。
-      return !question || question.answers.length === 0 || answer.correct
-    })
+    const passScore = assignment?.passScore ?? 60
+    const passed = totalScore >= passScore
 
     const progress = (await store.getProgress(assignmentId, name)) ?? {
       classCode: code,
@@ -106,7 +112,16 @@ export default function Quiz() {
 
     sessionStorage.setItem(
       'chem-quiz-result',
-      JSON.stringify({ code, assignmentId, level: 1, answers, passed, questions }),
+      JSON.stringify({
+        code,
+        assignmentId,
+        level: 1,
+        answers,
+        passed,
+        questions,
+        totalScore,
+        passScore,
+      }),
     )
     navigate(`/student/${code}/result`)
   }

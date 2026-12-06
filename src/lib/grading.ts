@@ -93,14 +93,30 @@ export function parseAnswerSheet(text: string): Map<number, string> {
   return map
 }
 
-/** 整页题的判分：标准答案和学生的都按题号解析，逐题比对。 */
-export function isPageCorrect(studentText: string, standardText: string): boolean {
+/** 整页题的判分：标准答案和学生的都按题号解析，逐题给分（不再是全对/全错）。 */
+export function gradePage(
+  studentText: string,
+  standardText: string,
+  pointsPerQuestion = 3,
+): { score: number; allCorrect: boolean; rightCount: number; total: number } {
   const standard = parseChoiceAnswers(standardText)
-  if (!standard.size) return studentText.trim().length > 0
-  const student = parseChoiceAnswers(studentText)
-  if (!student.size) return false
-  for (const [number, answer] of standard) {
-    if (student.get(number) !== answer) return false
+  if (!standard.size) {
+    return {
+      score: 0,
+      allCorrect: studentText.trim().length > 0,
+      rightCount: 0,
+      total: 0,
+    }
   }
-  return true
+  const student = parseChoiceAnswers(studentText)
+  let right = 0
+  for (const [number, answer] of standard) {
+    if (student.get(number) === answer) right += 1
+  }
+  return {
+    score: right * pointsPerQuestion,
+    allCorrect: right === standard.size,
+    rightCount: right,
+    total: standard.size,
+  }
 }
