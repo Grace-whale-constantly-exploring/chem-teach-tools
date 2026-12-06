@@ -52,10 +52,12 @@ function splitInlineOptions(text: string): { content: string; options: string[] 
 
 export function parsePastedQuestions(input: string): ParsedQuestion[] {
   // ★11. 这类特殊符号题号前面强制换行，避免和上一题的选项粘在一起。
-  const text = input.replace(
+  let text = input.replace(
     /([^\n])\s*([★☆◆■●※]\s*\d+\s*[.、．)）])/g,
     '$1\n$2',
   )
+  // PDF 没有换行：在题号前强制断行（1-2 位题号 + 点/顿号，后面不跟数字）。
+  text = text.replace(/([^\n])\s*(\d{1,2}\s*[.、．)）](?!\d))/g, '$1\n$2')
   const lines = text.split(/\r?\n/)
   const blocks: string[][] = []
   let current: string[] = []

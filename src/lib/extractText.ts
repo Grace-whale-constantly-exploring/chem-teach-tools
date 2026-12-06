@@ -154,6 +154,19 @@ async function extractDocx(file: File): Promise<ExtractedFile> {
   return { text: lines.join('\n'), images, tables }
 }
 
+function cleanPdfText(raw: string): string {
+  return raw
+    .replace(/\u00a0/g, ' ')
+    .replace(/[ \t]+/g, ' ')
+    // 元素 + 空格 + 数字 → 合并（Na 2 → Na2、CO 3 → CO3）
+    .replace(/([A-Z][a-z]?)\s+(\d+)/g, '$1$2')
+    // 全角点、全角括号统一
+    .replace(/[．。]/g, '.')
+    .replace(/[（]/g, '(')
+    .replace(/[）]/g, ')')
+    .trim()
+}
+
 async function extractPdf(file: File): Promise<ExtractedFile> {
   const data = await file.arrayBuffer()
   const pdf = await getDocument({ data }).promise
@@ -161,11 +174,8 @@ async function extractPdf(file: File): Promise<ExtractedFile> {
   for (let index = 1; index <= pdf.numPages; index += 1) {
     const page = await pdf.getPage(index)
     const content = await page.getTextContent()
-    pages.push(
-      content.items
-        .map((item) => ('str' in item ? item.str : ''))
-        .join(' '),
-    )
+    const raw = content.items.map((item) => ('str' in item ? item.str : '')).join(' ')
+    pages.push(cleanPdfText(raw))
   }
   return { text: pages.join('\n'), images: {}, tables: {} }
 }
