@@ -27,7 +27,7 @@ export function QuestionContent({
                 key={index}
                 src={images[label]}
                 alt={label}
-                className="my-2 block max-h-64 max-w-full rounded border border-slate-200"
+                className="my-2 block w-full rounded border border-slate-200"
               />
             )
           }
