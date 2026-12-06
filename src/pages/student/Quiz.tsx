@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
-import { isCorrect } from '../../lib/grading'
+import { isCorrect, isPageCorrect } from '../../lib/grading'
 import { store } from '../../lib/store'
 import { ChemText } from '../../components/ChemText'
 import { QuestionContent } from '../../components/QuestionContent'
@@ -62,10 +62,14 @@ export default function Quiz() {
     setSubmitting(true)
     const answers = questions.map((question) => {
       const input = collectInput(question)
+      const correct =
+        question.images && question.answers[0]
+          ? isPageCorrect(input, question.answers[0])
+          : isCorrect(input, question.answers)
       return {
         questionId: question.id,
         input,
-        correct: isCorrect(input, question.answers),
+        correct,
       }
     })
     const passed = answers.every((answer) => answer.correct)

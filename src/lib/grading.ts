@@ -52,3 +52,26 @@ export function isCorrect(input: string, accepted: string[]): boolean {
   if (!value) return false
   return accepted.some((item) => normalize(item) === value)
 }
+
+/** 把「1.A 2.C 3、B」解析成 { 1: 'A', 2: 'C' }。 */
+export function parseChoiceAnswers(text: string): Map<number, string> {
+  const map = new Map<number, string>()
+  const re = /(\d{1,2})\s*[.、．)）:：]?\s*([A-D])(?![A-Za-z])/g
+  let match: RegExpExecArray | null
+  while ((match = re.exec(text)) !== null) {
+    map.set(Number(match[1]), match[2])
+  }
+  return map
+}
+
+/** 整页题的判分：标准答案和学生的都按题号解析，逐题比对。 */
+export function isPageCorrect(studentText: string, standardText: string): boolean {
+  const standard = parseChoiceAnswers(standardText)
+  if (!standard.size) return studentText.trim().length > 0
+  const student = parseChoiceAnswers(studentText)
+  if (!student.size) return false
+  for (const [number, answer] of standard) {
+    if (student.get(number) !== answer) return false
+  }
+  return true
+}
