@@ -234,7 +234,11 @@ export default function Quiz() {
                           }))
                         }
                         rows={3}
-                        placeholder={`第 ${index + 1} 页答案（按题号写，如 1.A 2.B 3.C）`}
+                        placeholder={
+                          question.answers.length
+                            ? `第 ${index + 1} 页答案（按题号写，如 1.A 2.B 3.C）`
+                            : `第 ${index + 1} 页答案（老师会批改）`
+                        }
                         className="mt-2 w-full rounded-lg border border-slate-300 px-3 py-2 text-base outline-none focus:border-teal-500"
                       />
                     </>

@@ -69,9 +69,13 @@ export default function Result() {
               <p className="mt-2 text-sm text-slate-600">
                 你的答案：{answer.input || '（空）'}
               </p>
-              <p className="text-sm text-slate-600">
-                正确答案：<ChemText text={question.answers.join(' / ')} />
-              </p>
+              {question.answers.length > 0 ? (
+                <p className="text-sm text-slate-600">
+                  正确答案：<ChemText text={question.answers.join(' / ')} />
+                </p>
+              ) : (
+                <p className="text-sm text-amber-600">待老师批改</p>
+              )}
               {question.explanation && (
                 <p className="mt-2 text-sm text-slate-500">
                   解析：{question.explanation}
