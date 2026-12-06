@@ -34,6 +34,7 @@ export default function TeacherAssignment() {
   const [importedImages, setImportedImages] = useState<Record<string, string>>({})
   const [importedTables, setImportedTables] = useState<Record<string, string>>({})
   const [pageRanges, setPageRanges] = useState<Record<number, string>>({})
+  const [pendingGrades, setPendingGrades] = useState<Record<string, boolean>>({})
   const [busy, setBusy] = useState(false)
   const [expanded, setExpanded] = useState<string | null>(null)
 
@@ -119,9 +120,28 @@ export default function TeacherAssignment() {
       return question && question.answers.length === 0
     }).length
 
-  async function gradeAnswer(id: string, correct: boolean) {
-    await store.updateAnswerCorrect(id, correct)
-    await load()
+  function gradeAnswer(id: string, correct: boolean) {
+    setPendingGrades((value) => ({ ...value, [id]: correct }))
+  }
+
+  async function confirmGrades() {
+    if (!Object.keys(pendingGrades).length) {
+      setMessage('还没有待确认的批改')
+      return
+    }
+    setBusy(true)
+    try {
+      for (const [id, correct] of Object.entries(pendingGrades)) {
+        await store.updateAnswerCorrect(id, correct)
+      }
+      setPendingGrades({})
+      setMessage('批改已确认并同步给学生')
+      await load()
+    } catch (err) {
+      setMessage(err instanceof Error ? err.message : '同步失败')
+    } finally {
+      setBusy(false)
+    }
   }
 
   async function handleFile(event: React.ChangeEvent<HTMLInputElement>) {
@@ -484,6 +504,9 @@ export default function TeacherAssignment() {
                           const question = questions.find((item) => item.id === answer.questionId)
                           if (!question) return null
                           const manual = question.answers.length === 0
+                          const pendingGrade = pendingGrades[answer.id]
+                          const graded = pendingGrade !== undefined || answer.graded
+                          const correct = pendingGrade ?? answer.correct
                           return (
                             <div key={answer.id} className="py-1">
                               <p className="text-slate-700">
@@ -493,39 +516,42 @@ export default function TeacherAssignment() {
                                 学生答案：{answer.input || '（空）'}
                               </p>
                               {manual ? (
-                                answer.graded ? (
-                                  <div className="mt-1 flex items-center gap-2">
-                                    <span
-                                      className={`text-xs ${
-                                        answer.correct ? 'text-teal-600' : 'text-red-500'
-                                      }`}
-                                    >
-                                      {answer.correct ? '✓ 已批改（对）' : '✗ 已批改（错）'}
-                                    </span>
-                                    <button
-                                      onClick={() => void gradeAnswer(answer.id, !answer.correct)}
-                                      className="rounded border border-slate-300 px-2 py-0.5 text-xs text-slate-500"
-                                    >
-                                      改判
-                                    </button>
-                                  </div>
-                                ) : (
-                                  <div className="mt-1 flex items-center gap-2">
-                                    <span className="text-xs text-amber-600">待批改</span>
-                                    <button
-                                      onClick={() => void gradeAnswer(answer.id, true)}
-                                      className="rounded border border-teal-300 px-2 py-0.5 text-xs text-teal-700"
-                                    >
-                                      ✓ 对
-                                    </button>
-                                    <button
-                                      onClick={() => void gradeAnswer(answer.id, false)}
-                                      className="rounded border border-red-300 px-2 py-0.5 text-xs text-red-600"
-                                    >
-                                      ✗ 错
-                                    </button>
-                                  </div>
-                                )
+                                <div className="mt-1 flex flex-wrap items-center gap-2">
+                                  {graded ? (
+                                    <>
+                                      <span
+                                        className={`text-xs ${
+                                          correct ? 'text-teal-600' : 'text-red-500'
+                                        }`}
+                                      >
+                                        {correct ? '✓ 已批改（对）' : '✗ 已批改（错）'}
+                                        {pendingGrade !== undefined ? '（未确认）' : ''}
+                                      </span>
+                                      <button
+                                        onClick={() => gradeAnswer(answer.id, !correct)}
+                                        className="rounded border border-slate-300 px-2 py-0.5 text-xs text-slate-500"
+                                      >
+                                        改判
+                                      </button>
+                                    </>
+                                  ) : (
+                                    <>
+                                      <span className="text-xs text-amber-600">待批改</span>
+                                      <button
+                                        onClick={() => gradeAnswer(answer.id, true)}
+                                        className="rounded border border-teal-300 px-2 py-0.5 text-xs text-teal-700"
+                                      >
+                                        ✓ 对
+                                      </button>
+                                      <button
+                                        onClick={() => gradeAnswer(answer.id, false)}
+                                        className="rounded border border-red-300 px-2 py-0.5 text-xs text-red-600"
+                                      >
+                                        ✗ 错
+                                      </button>
+                                    </>
+                                  )}
+                                </div>
                               ) : (
                                 <p
                                   className={`text-xs ${
@@ -539,6 +565,15 @@ export default function TeacherAssignment() {
                           )
                         })
                       )}
+                      <div className="mt-2 flex justify-end">
+                        <button
+                          onClick={() => void confirmGrades()}
+                          disabled={busy}
+                          className="rounded-lg bg-teal-600 px-3 py-1.5 text-xs text-white disabled:opacity-60"
+                        >
+                          确认批改完成并同步
+                        </button>
+                      </div>
                     </div>
                   )}
                 </div>
