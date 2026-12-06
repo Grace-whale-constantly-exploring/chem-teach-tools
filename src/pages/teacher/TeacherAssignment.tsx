@@ -197,7 +197,8 @@ export default function TeacherAssignment() {
     if (!parsed.length) return
     setBusy(true)
     try {
-      for (const item of parsed) {
+      for (let index = 0; index < parsed.length; index += 1) {
+        const item = parsed[index]
         const usedImages: Record<string, string> = {}
         for (const [label, data] of Object.entries(importedImages)) {
           if (item.content.includes(`[[${label}]]`)) usedImages[label] = data
@@ -206,10 +207,14 @@ export default function TeacherAssignment() {
         for (const [label, html] of Object.entries(importedTables)) {
           if (item.content.includes(`[[${label}]]`)) usedTables[label] = html
         }
+        const range = pageRanges[index] ?? ''
+        const knowledgePoint = item.knowledgePoint.startsWith('PDF第')
+          ? `${item.knowledgePoint}|${range}`
+          : item.knowledgePoint || '批量导入'
         await store.addQuestion({
           classCode: code,
           assignmentId: id,
-          knowledgePoint: item.knowledgePoint || '批量导入',
+          knowledgePoint,
           difficulty: item.difficulty,
           type: item.type,
           content: item.content,
@@ -262,7 +267,11 @@ export default function TeacherAssignment() {
       if (pageQuestions.length) {
         let updated = 0
         for (let index = 0; index < pageQuestions.length; index += 1) {
-          const range = pageRanges[index] ?? ''
+          const knowledgePoint = pageQuestions[index].knowledgePoint
+          const savedRange = knowledgePoint.includes('|')
+            ? knowledgePoint.split('|')[1] ?? ''
+            : ''
+          const range = savedRange || pageRanges[index] || ''
           const match = range.match(/(\d+)\s*[-~—]\s*(\d+)/)
           if (!match) continue
           const parts: string[] = []
