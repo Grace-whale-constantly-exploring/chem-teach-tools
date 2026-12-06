@@ -77,13 +77,17 @@ export function parseAnswerSheet(text: string): Map<number, string> {
   for (let index = 0; index < letters.length; index += 1) {
     map.set(index + 1, letters[index])
   }
-  // 2) 大题：按主题号（16. 17.）切分，子问 (1) 不算题号。
-  const re = /(?<![（(])(\d{1,2})\s*[.、．)）:：]\s*([\s\S]*?)(?=\s*(?<![（(])\d{1,2}\s*[.、．)）:：]|$)/g
+  // 2) 大题：按主题号（16. 17.）切分；题号不用冒号，避免把 2:1 的 2 当题号。
+  const re = /(?<![（(])(\d{1,2})\s*[.、．)）]\s*([\s\S]*?)(?=\s*(?<![（(])\d{1,2}\s*[.、．)）]|$)/g
   let match: RegExpExecArray | null
   while ((match = re.exec(text)) !== null) {
     const number = Number(match[1])
     if (number > letters.length) {
-      map.set(number, (match[2] ?? '').trim())
+      const cleaned = (match[2] ?? '')
+        .replace(/[（(]\s*\d+\s*分\s*[)）]/g, '')
+        .replace(/\s+/g, ' ')
+        .trim()
+      map.set(number, cleaned)
     }
   }
   return map
