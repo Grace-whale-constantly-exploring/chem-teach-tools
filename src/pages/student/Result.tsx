@@ -87,7 +87,9 @@ export default function Result() {
           const manual = question.answers.length === 0
           const graded = record?.graded ?? false
           const correct = record ? record.correct : answer.correct
-          const score = record?.score ?? answer.score ?? 0
+          const score = record?.graded
+            ? (record.score ?? 0)
+            : (answer.score ?? record?.score ?? 0)
           const partial = !manual && !correct && score > 0
           return (
             <div

@@ -537,12 +537,11 @@ export default function TeacherAssignment() {
                               ) : (
                                 <p
                                   className={`text-xs ${
-                                    answer.correct ? 'text-teal-600' : 'text-red-500'
+                                    answer.correct ? 'text-teal-600' : 'text-amber-600'
                                   }`}
                                 >
-                                  {answer.correct
-                                    ? `✓ 自动判对（${answer.score ?? question.points ?? 3} 分）`
-                                    : '✗ 自动判错（0 分）'}
+                                  自动判 {answer.score ?? (answer.correct ? (question.points ?? 3) : 0)} 分
+                                  {answer.correct ? '（全对）' : ''}
                                 </p>
                               )}
                             </div>
